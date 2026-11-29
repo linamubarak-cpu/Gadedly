@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // Shared catalogue. Stores edit their products; the app seeds it once on first launch.
+    match /products/{id}  { allow read, write: if signedIn(); }
+    match /stores/{id}    { allow read, write: if signedIn(); }
+    match /people/{id}    { allow read, write: if signedIn(); }
+    match /designers/{id} { allow read, write: if signedIn(); }
+    match /meta/{id}      { allow read, write: if signedIn(); }
+
+    // Orders are shared by the customer, the store(s) and the assigned craftsman.
+    match /orders/{id} {
+      allow create: if signedIn() && request.resource.data.customerId == request.auth.uid;
+      allow read, update: if signedIn();
+    }
+
+    // Craftsman visits and designer consultations.
+    match /bookings/{id} {
+      allow create: if signedIn() && request.resource.data.customerId == request.auth.uid;
+      allow read, update: if signedIn();
+    }
+
+    // In-app notifications, addressed by key (user:<uid>, store:<id>, craftsman:<id>, designer:<id>).
+    match /notifications/{id} { allow read, create, update: if signedIn(); }
+
+    // Verified reviews — you can only post as yourself.
+    match /reviews/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+    }
+
+    // Private profile + cart — only the owner.
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+      match /{sub=**} { allow read, write: if isOwner(uid); }
+    }
+  }
+}
