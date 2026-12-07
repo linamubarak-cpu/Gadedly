@@ -1,0 +1,186 @@
+\hypertarget{qr-code-share-links}{%
+\chapter{QR Code \& Share Links}\label{qr-code-share-links}}
+
+Users can generate a QR code for the site or for a specific public
+page. They can scan it, download it as PNG or SVG, copy the link, or
+share it with the phone's share sheet.
+
+\hypertarget{where-to-find-it}{%
+\section{Where to find it}\label{where-to-find-it}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3692}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2615}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3692}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Entry point
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Who
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Default page
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Store page → \textbf{Share} button (next to \emph{Call store}) &
+everyone & that store \\
+Fabric page → \textbf{QR} icon (next to the heart) & everyone & that
+fabric \\
+Footer → \emph{Share Gadedly · QR code} & everyone & the current page
+if it is public, otherwise home \\
+Dashboard → \textbf{Settings → Share your page} & store owner /
+craftsman / designer & own store page / Craftsmen page / Designers
+page \\
+Admin → \textbf{Data \& Excel → QR code \& public link} & admin &
+home. Also shows which public URL is in use and where it comes from \\
+\end{longtable}
+
+The modal has a \textbf{Page} selector: this page, home, all stores,
+each store, craftsmen, designers, assistant. It also has the full
+\textbf{Link} with a \textbf{Copy} button, plus \textbf{PNG},
+\textbf{SVG} and \textbf{Share} buttons. Share appears only where the
+browser supports the Web Share API, and shares the PNG image too where
+file sharing is supported. When the link points to \texttt{localhost},
+the modal explains that phones cannot open it and that
+\texttt{PUBLIC\_\allowbreak{}URL} must be set.
+
+\hypertarget{how-the-url-is-chosen-never-hard-coded}{%
+\section{How the URL is chosen (never
+hard-coded)}\label{how-the-url-is-chosen-never-hard-coded}}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{diagrams/qr-url-resolution.pdf}\caption{How the public URL is chosen}\end{figure}
+
+\begin{itemize}
+\tightlist
+\item
+  Configure it with the \texttt{PUBLIC\_\allowbreak{}URL} environment variable (see
+  Technical Guide § 4.3). An invalid value stops the server at
+  start-up with a clear message.
+\item
+  Only pages \textbf{of this site} can be encoded. \texttt{path} must
+  start with \texttt{/} or \texttt{\#}. Values beginning with
+  \texttt{/\allowbreak{}/}, absolute URLs, \texttt{javascript:}, spaces or
+  \texttt{\textless{}\textgreater{}"}, and paths over 300 characters
+  are rejected with \texttt{400}. This means the endpoint cannot be
+  used to make QR codes that point to other websites.
+\end{itemize}
+
+\hypertarget{api}{%
+\section{API}\label{api}}
+
+\begin{lstlisting}
+GET /api/app-url
+-> { "url": "https://gadedly.onrender.com/", "configured": true }
+
+GET /api/qr?path=<page>&format=png|svg&scale=<4-24>&download=1
+\end{lstlisting}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.1493}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.1343}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.7164}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Parameter
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Default
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Meaning
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{path} & \texttt{/} & Page of the site: \texttt{/},
+\texttt{\#/\allowbreak{}store/\allowbreak{}raytex}, \texttt{/\allowbreak{}\#/\allowbreak{}fabric/\allowbreak{}f01}\ldots{} \\
+\texttt{format} & \texttt{png} & \texttt{png} (RGB) or \texttt{svg}
+(vector, best for print) \\
+\texttt{scale} & \texttt{10} & PNG pixels per module (4--24). A
+typical store link is 29 modules plus a 4-module quiet zone on each
+side, so 37 × 10 = 370 px \\
+\texttt{download} & --- & \texttt{1} sends
+\texttt{Content-Disposition:\allowbreak{}\ attachment} \\
+\end{longtable}
+
+The response headers include \texttt{X-QR-Link} (the encoded URL) and
+a filename such as \texttt{gadedly-qr-store-raytex.\allowbreak{}png}. No sign-in is
+required, because only public links of this site can be encoded.
+
+\hypertarget{implementation}{%
+\section{Implementation}\label{implementation}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+File
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Role
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{web/\allowbreak{}lib/\allowbreak{}qr.\allowbreak{}js} &
+\texttt{encodeQR(text,\allowbreak{}\ level=\allowbreak{}\textquotesingle{}M\textquotesingle{})}
+builds a QR code according to ISO/IEC 18004: byte mode (UTF-8),
+versions 1--40 chosen automatically, Reed--Solomon error correction,
+all 8 masks scored with the standard penalty rules. \texttt{qrToSvg()}
+and \texttt{qrToPng()} produce the images (PNG uses Node's
+\texttt{zlib} and its own CRC-32). Brand colour \texttt{\#1E4A3B} on
+white, quiet zone 4 modules. No npm dependencies, matching
+\texttt{lib/\allowbreak{}xlsx.\allowbreak{}js} \\
+\texttt{web/\allowbreak{}server.\allowbreak{}js} & \texttt{PUBLIC\_\allowbreak{}URL} parsing at start-up,
+\texttt{appBaseUrl(req)}, \texttt{appLink(req,\allowbreak{}\ path)}, routes
+\texttt{GET\ /\allowbreak{}api/\allowbreak{}app-url} and \texttt{GET\ /\allowbreak{}api/\allowbreak{}qr} \\
+\texttt{web/\allowbreak{}public/\allowbreak{}js/\allowbreak{}account.\allowbreak{}js} & \texttt{openQR(path)} modal,
+\texttt{shareTargets()}, \texttt{Actions.\allowbreak{}qr} (opened by any
+\texttt{data-act=\allowbreak{}"qr"\ data-path=\allowbreak{}"…"} element) \\
+\texttt{web/\allowbreak{}public/\allowbreak{}js/\allowbreak{}pages.\allowbreak{}js}, \texttt{biz.\allowbreak{}js}, \texttt{admin.\allowbreak{}js},
+\texttt{ui.\allowbreak{}js} & Entry-point buttons \\
+\texttt{web/\allowbreak{}public/\allowbreak{}styles.\allowbreak{}css} & \texttt{.\allowbreak{}qr-box}, \texttt{.\allowbreak{}qr-img} \\
+\texttt{web/\allowbreak{}public/\allowbreak{}js/\allowbreak{}main.\allowbreak{}js} & Fix included with this feature: a
+hash change while the first-visit splash is showing now dismisses the
+splash \\
+\end{longtable}
+
+Error-correction level \textbf{M} (about 15\% recovery) keeps codes
+small for URLs while tolerating print damage. Dark-green-on-white
+keeps high contrast for camera scanners.
+
+\hypertarget{verification}{%
+\section{Verification}\label{verification}}
+
+\begin{itemize}
+\tightlist
+\item
+  \texttt{npm\ test} checks: size = 4·version + 17, the three finder
+  patterns, timing patterns, the dark module, BCH-valid format bits
+  repeated in both copies, determinism, UTF-8 input, too-long input,
+  PNG signature/dimensions/decompressed size, SVG
+  viewBox/colour/escaping, and the endpoints (\texttt{PUBLIC\_\allowbreak{}URL}
+  honoured, attachment headers, SVG content type, rejection of
+  \texttt{/\allowbreak{}/\allowbreak{}evil.\allowbreak{}com}, \texttt{https:\allowbreak{}/\allowbreak{}/\allowbreak{}evil.\allowbreak{}com}, \texttt{javascript:}
+  and paths with spaces, scale out of range).
+\item
+  \texttt{npm\ run\ test:\allowbreak{}e2e-qr} drives the real UI in Chromium on
+  desktop and mobile. It checks the modal, the link, the PNG and SVG
+  downloads, copy to clipboard, the page selector, the footer
+  fallback, and the owner and admin entry points.
+\item
+  During development, a set of 400 generated test codes was decoded
+  with OpenCV's ArUco-based QR decoder: all four error-correction
+  levels, inputs from 14 to 420 characters including Arabic text,
+  rendered at 8 and 12 px per module. The PNGs downloaded through the
+  UI (localhost and \texttt{PUBLIC\_\allowbreak{}URL}) were decoded the same way.
+  Every code decoded to its exact input. (OpenCV's classic
+  \texttt{QRCodeDetector} misses roughly 5--10\% of valid codes at a
+  similar rate for every mask, which points to that detector rather
+  than the codes.)
+\item
+  \textbf{Recommended manual check before printing:} scan the
+  downloaded PNG with an iPhone and an Android camera app.
+\end{itemize}

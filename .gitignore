@@ -1,0 +1,18 @@
+# Web — live database, uploads and test output (recreated automatically)
+web/data/db.json
+web/data/db.json.*
+web/data/uploads/
+web/tests/screenshots/
+node_modules/
+
+# Flutter build output
+mobile/.dart_tool/
+mobile/build/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

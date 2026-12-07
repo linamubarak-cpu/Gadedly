@@ -1,0 +1,627 @@
+\hypertarget{software-design-document-sdd}{%
+\chapter{Software Design Document
+(SDD)}\label{software-design-document-sdd}}
+
+\hypertarget{system-context}{%
+\section{System context}\label{system-context}}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{diagrams/system-context.pdf}\caption{System context}\end{figure}
+
+The website and the app are \textbf{two separate systems} with
+separate data stores. Nothing synchronises them.
+
+\hypertarget{technology-stack}{%
+\section{Technology stack}\label{technology-stack}}
+
+\hypertarget{website}{%
+\subsection{Website}\label{website}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.1111}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4444}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4444}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Layer
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Technology
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Notes
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Runtime & \textbf{Node.js ≥ 18} (tested on 22) & Built-in modules
+only: \texttt{http}, \texttt{fs}, \texttt{path}, \texttt{crypto},
+\texttt{zlib} \\
+Server & Custom router on \texttt{http.\allowbreak{}createServer} &
+\texttt{route(method,\allowbreak{}\ \textquotesingle{}/\allowbreak{}api/\allowbreak{}x/\allowbreak{}:\allowbreak{}id\textquotesingle{},\allowbreak{}\ handler)}
+→ regex match \\
+Data & JSON document file \texttt{data/\allowbreak{}db.\allowbreak{}json} & Loaded into memory
+at start; \texttt{DB.\allowbreak{}save()} rewrites atomically \\
+Excel export & \texttt{lib/\allowbreak{}xlsx.\allowbreak{}js} & Hand-written OOXML zip (deflate
++ CRC-32) \\
+QR codes & \texttt{lib/\allowbreak{}qr.\allowbreak{}js} & Hand-written QR encoder (byte mode,
+ECC M, v1--40) + PNG/SVG writers \\
+Frontend & \textbf{Vanilla JavaScript} SPA, \textbf{HTML5},
+\textbf{CSS3}, inline \textbf{SVG} & No framework or bundler; 8
+classic \texttt{\textless{}script\textgreater{}} files sharing global
+scope \\
+Routing & Hash router (\texttt{\#/\allowbreak{}store/\allowbreak{}raytex}) &
+\texttt{Router.\allowbreak{}on(pattern,\allowbreak{}\ handler,\allowbreak{}\ \{\ auth,\allowbreak{}\ roles,\allowbreak{}\ dash\ \})} \\
+Browser APIs & \texttt{fetch}, View Transitions, IntersectionObserver,
+Clipboard, Web Share, \texttt{localStorage} (token + splash flag) &
+Each guarded or optional \\
+Fonts & Google Fonts: Fraunces (serif), Manrope (sans) & Loaded from
+CDN; falls back to system fonts offline \\
+Tests & \texttt{node:\allowbreak{}test} unit tests; API smoke script; Playwright
+E2E & \texttt{web/\allowbreak{}tests/} \\
+Hosting & Any Node host. \texttt{render.\allowbreak{}yaml} blueprint for Render &
+See Technical Guide § 4.7 \\
+\end{longtable}
+
+\hypertarget{mobile-app}{%
+\subsection{Mobile app}\label{mobile-app}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.2131}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.7869}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Layer
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Technology
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Language / UI & \textbf{Dart ≥ 3.3}, \textbf{Flutter ≥ 3.24}, Material
+Design \\
+State & \texttt{provider} (\texttt{SessionProvider},
+\texttt{CatalogProvider}) \\
+Backend & \texttt{firebase\_\allowbreak{}core}, \texttt{firebase\_\allowbreak{}auth},
+\texttt{cloud\_\allowbreak{}firestore} \\
+Fonts & \texttt{google\_\allowbreak{}fonts} \\
+Tests & \texttt{flutter\_\allowbreak{}test} (\texttt{test/\allowbreak{}models\_\allowbreak{}test.\allowbreak{}dart}),
+\texttt{flutter\_\allowbreak{}lints} \\
+Config & \texttt{pubspec.\allowbreak{}yaml}, \texttt{lib/\allowbreak{}firebase\_\allowbreak{}options.\allowbreak{}dart},
+\texttt{firebase\_\allowbreak{}config/\allowbreak{}google-services.\allowbreak{}json},
+\texttt{GoogleService-Info.\allowbreak{}plist}, \texttt{firestore.\allowbreak{}rules} \\
+\end{longtable}
+
+\hypertarget{website-architecture}{%
+\section{Website architecture}\label{website-architecture}}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{diagrams/web-architecture.pdf}\caption{Website architecture}\end{figure}
+
+\hypertarget{request-pipeline-server.js}{%
+\subsection{\texorpdfstring{Request pipeline
+(\texttt{server.\allowbreak{}js})}{Request pipeline (server.js)}}\label{request-pipeline-server.js}}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  A path that does not start with \texttt{/\allowbreak{}api/} goes to
+  \texttt{serveStatic}. Files come from \texttt{public/} or
+  \texttt{data/\allowbreak{}uploads/}. Unknown extension-less paths fall back to
+  \texttt{index.\allowbreak{}html}. HTML/CSS/JS are sent with
+  \texttt{Cache-Control:\allowbreak{}\ no-cache}, everything else with
+  \texttt{max-age=\allowbreak{}3600}.
+\item
+  Otherwise the first matching \texttt{\{method,\allowbreak{}\ regex\}} route is
+  chosen; no match returns 404 JSON.
+\item
+  A \texttt{?\allowbreak{}token=} query parameter is copied into
+  \texttt{Authorization:\allowbreak{}\ Bearer} so that file downloads work (Excel
+  export).
+\item
+  \texttt{ctx\ =\allowbreak{}\ \{\ req,\allowbreak{}\ params,\allowbreak{}\ query,\allowbreak{}\ user:\allowbreak{}\ authUser(req),\allowbreak{}\ body()\ \}}.
+\item
+  The handler returns either a JSON-serialisable object (sent as
+  \texttt{200\ application/\allowbreak{}json}, \texttt{no-store}) or
+  \texttt{\{\ \_\allowbreak{}\_\allowbreak{}raw:\allowbreak{}\ Buffer,\allowbreak{}\ headers\ \}} for files.
+\item
+  A thrown \texttt{HttpError(status,\allowbreak{}\ message)} becomes
+  \texttt{\{\ "error":\allowbreak{}\ message\ \}} with that status. Any other error
+  returns 500 and is logged.
+\end{enumerate}
+
+\hypertarget{frontend-conventions}{%
+\subsection{Frontend conventions}\label{frontend-conventions}}
+
+\begin{itemize}
+\tightlist
+\item
+  \texttt{API.\allowbreak{}get/\allowbreak{}post/\allowbreak{}put/\allowbreak{}patch/\allowbreak{}del} wrap \texttt{fetch}, add the
+  bearer token and throw \texttt{Error(message)} with
+  \texttt{.\allowbreak{}status}.
+\item
+  \texttt{Store} holds \texttt{data} (from \texttt{/\allowbreak{}api/\allowbreak{}bootstrap}),
+  \texttt{user}, \texttt{cart}, \texttt{favorites} and
+  \texttt{unread}, with lookups such as \texttt{Store.\allowbreak{}fabric(id)} and
+  \texttt{Store.\allowbreak{}store(id)}.
+\item
+  Pages render into \texttt{\#main} with template strings. All
+  interpolated text goes through \texttt{esc()}.
+\item
+  \textbf{Global actions:} any element with \texttt{data-act=\allowbreak{}"name"}
+  triggers \texttt{Actionsname} through one delegated click listener
+  in \texttt{account.\allowbreak{}js}. Examples: \texttt{fav}, \texttt{quick-add},
+  \texttt{book}, \texttt{review}, \texttt{qr}, \texttt{fabric-form},
+  \texttt{logout}.
+\item
+  Forms use \texttt{Form.\allowbreak{}validate(form,\allowbreak{}\ rules)} with validators
+  \texttt{V.\allowbreak{}req/\allowbreak{}min/\allowbreak{}email/\allowbreak{}phone/\allowbreak{}num}, \texttt{Form.\allowbreak{}setError} and
+  \texttt{Form.\allowbreak{}submit(btn,\allowbreak{}\ fn)} (loading state).
+\item
+  Dashboards render through
+  \texttt{bizShell(active,\allowbreak{}\ title,\allowbreak{}\ sub,\allowbreak{}\ content,\allowbreak{}\ actions)}. Route
+  option \texttt{\{\ dash:\allowbreak{}\ true\ \}} hides the footer and tab bar.
+\end{itemize}
+
+\hypertarget{website-database-design}{%
+\section{Website database design}\label{website-database-design}}
+
+\texttt{data/\allowbreak{}db.\allowbreak{}json} is one JSON document (schema
+\texttt{version:\allowbreak{}\ 2}). It is created from \texttt{data/\allowbreak{}seed.\allowbreak{}json} plus
+generated demo history the first time the server starts, or after a
+reset.
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth,height=0.88\textheight,keepaspectratio]{diagrams/erd.pdf}\caption{Website database ERD}\end{figure}
+
+\hypertarget{top-level-keys-of-db.json}{%
+\subsection{\texorpdfstring{Top-level keys of
+\texttt{db.\allowbreak{}json}}{Top-level keys of db.json}}\label{top-level-keys-of-db.json}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4571}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.0857}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4571}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Key
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Type
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Content
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{version} & number & Schema version (2). Older files are backed
+up and re-seeded \\
+\texttt{settings} & object & \texttt{deliveryFee} 50,
+\texttt{pieceDeliveryFee} 350, \texttt{platformFee} 0.08 (+ seed
+settings) \\
+\texttt{stores}, \texttt{people}, \texttt{designers},
+\texttt{fabrics}, \texttt{furniture}, \texttt{testimonials} & arrays &
+Catalogue. Fabrics carry \texttt{active} (soft delete sets
+\texttt{active:\allowbreak{}false}, \texttt{removedAt}) \\
+\texttt{users} & array & Accounts (password stored as \texttt{salt} +
+\texttt{hash}, never returned by the API) \\
+\texttt{sessions} & object &
+\texttt{token\ →\ \{\ userId,\allowbreak{}\ exp\ \}} \\
+\texttt{favorites} & object & \texttt{userId\ →\ {[}fabricId…{]}} \\
+\texttt{carts} & object &
+\texttt{userId\ →\ {[}\{kind:\allowbreak{}\textquotesingle{}fabric\textquotesingle{},\allowbreak{}\ fabricId,\allowbreak{}\ meters\}\ \textbackslash{}\textbar{}\ \{kind:\allowbreak{}\textquotesingle{}piece\textquotesingle{},\allowbreak{}\ pieceId,\allowbreak{}\ fabricId,\allowbreak{}\ qty\}{]}} \\
+\texttt{orders} & array & Newest first. \texttt{history{[}{]}} =
+\texttt{\{status,\allowbreak{}\ at,\allowbreak{}\ by?\allowbreak{},\allowbreak{}\ note?\allowbreak{}\}}. \texttt{messages{[}{]}} \\
+\texttt{bookings} & array & Status
+\texttt{Requested\ ·\ Accepted\ ·\ Declined\ ·\ Completed\ ·\ Cancelled} \\
+\texttt{reviews} & array & \texttt{targetType}
+\texttt{store\textbackslash{}\textbar{}craftsman\textbackslash{}\textbar{}designer},
+\texttt{verified:\allowbreak{}true} \\
+\texttt{notifications} & array & Newest first, capped at 2,000 entries
+overall \\
+\texttt{orderSeq} & number & Last order number used \\
+\texttt{samples} & array & Unused (left over from an earlier
+version) \\
+\end{longtable}
+
+\hypertarget{seed-data-webdataseed.json}{%
+\subsection{\texorpdfstring{Seed data
+(\texttt{web/\allowbreak{}data/\allowbreak{}seed.\allowbreak{}json})}{Seed data (web/data/seed.json)}}\label{seed-data-webdataseed.json}}
+
+5 stores · 5 craftsmen (\texttt{p1}--\texttt{p5}, one per store) · 3
+designers · 25 fabrics (\texttt{f01}--\texttt{f25}, 5 per store) · 15
+furniture pieces (3 per store) · 3 testimonials · settings. The seeder
+(\texttt{lib/\allowbreak{}db.\allowbreak{}js\ →\ seedDatabase()}) adds:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Demo users} for every role.
+\item
+  \textbf{Delivered orders} spread over the last 30 days, generated
+  with a fixed-seed random generator, so every reset gives the same
+  history.
+\item
+  \textbf{Live orders} at different statuses, plus one cancelled
+  order.
+\item
+  \textbf{Five bookings.}
+\item
+  \textbf{Store view counters.}
+\item
+  \textbf{A welcome notification.}
+\end{itemize}
+
+\hypertarget{mobile-app-design}{%
+\section{Mobile app design}\label{mobile-app-design}}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{diagrams/mobile-architecture.pdf}\caption{Mobile app structure}\end{figure}
+
+\textbf{Firestore collections} (from \texttt{DbService}):
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3358}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3504}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3139}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Path
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Fields (main)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Written by
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{products/\allowbreak{}\{id\}} & name, price, category, isFabric, stock,
+image (asset path or https URL), storeId\ldots{} & Seeder; store
+dashboard \\
+\texttt{stores/\allowbreak{}\{id\}}, \texttt{people/\allowbreak{}\{id\}},
+\texttt{designers/\allowbreak{}\{id\}} & public profiles; \texttt{stores.\allowbreak{}views} &
+Seeder; business dashboards \\
+\texttt{meta/\allowbreak{}catalog} & \texttt{version} (2) & Seeder \\
+\texttt{orders/\allowbreak{}\{id\}} & customerId, customerName, storeIds{[}{]},
+items{[}{]}, subtotal, delivery, platformFee, total, status (0--6, −1
+= cancelled), history{[}{]}, craftsmanId, messages{[}{]}, address,
+phone, payment, reviewed & Customer (create); store/craftsman
+(update) \\
+\texttt{bookings/\allowbreak{}\{id\}} & customerId, providerId, kind, date, slot,
+note, status, response, recommendations{[}{]}, messages{[}{]} &
+Customer; provider \\
+\texttt{notifications/\allowbreak{}\{id\}} & \texttt{to} =
+\texttt{user:\allowbreak{}\textless{}uid\textgreater{}} \textbar{}
+\texttt{store:\allowbreak{}\textless{}id\textgreater{}} \textbar{}
+\texttt{craftsman:\allowbreak{}\textless{}id\textgreater{}} \textbar{}
+\texttt{designer:\allowbreak{}\textless{}id\textgreater{}}, title, body, type, ref,
+read & Any signed-in user \\
+\texttt{reviews/\allowbreak{}\{id\}} & userId, storeId, orderId, rating, text &
+Customer \\
+\texttt{users/\allowbreak{}\{uid\}} (+ \texttt{cart/\allowbreak{}\{productId\}}) & name, email,
+role, linkedId, favorites{[}{]}, following{[}{]}, addresses{[}{]},
+defaultPayment & The user only \\
+\end{longtable}
+
+The seeder (\texttt{DbService.\allowbreak{}seedIfNeeded}) uploads
+\texttt{assets/\allowbreak{}data/\allowbreak{}seed.\allowbreak{}json} the first time a signed-in user opens
+the app, and again whenever \texttt{meta/\allowbreak{}catalog.\allowbreak{}version} is below 2.
+Images ship as app assets, so Firebase Storage is not used.
+
+\hypertarget{website-rest-api}{%
+\section{Website REST API}\label{website-rest-api}}
+
+All bodies are JSON. Authenticated endpoints need
+\texttt{Authorization:\allowbreak{}\ Bearer\ \textless{}token\textgreater{}}.
+Errors return \texttt{\{\ "error":\allowbreak{}\ "message"\ \}} with status
+400/401/403/404/409/413/500.
+
+\hypertarget{public}{%
+\subsection{Public}\label{public}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3721}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2558}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3721}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Method \& path
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Purpose
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Response
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+GET \texttt{/\allowbreak{}api/\allowbreak{}health} & Liveness & \texttt{\{\ ok:\allowbreak{}\ true\ \}} \\
+GET \texttt{/\allowbreak{}api/\allowbreak{}bootstrap} & Whole public catalogue &
+\texttt{\{\ stores,\allowbreak{}\ people,\allowbreak{}\ designers,\allowbreak{}\ fabrics\ (active),\allowbreak{}\ furniture,\allowbreak{}\ testimonials,\allowbreak{}\ settings,\allowbreak{}\ steps\ \}} \\
+POST \texttt{/\allowbreak{}api/\allowbreak{}stores/\allowbreak{}:\allowbreak{}id/\allowbreak{}view} & Count a store-page view &
+\texttt{\{\ ok\ \}} \\
+GET \texttt{/\allowbreak{}api/\allowbreak{}reviews?\allowbreak{}type=\allowbreak{}\&\allowbreak{}id=} & Up to 50 reviews &
+\texttt{\{\ reviews\ \}} \\
+GET \texttt{/\allowbreak{}api/\allowbreak{}app-url} & Public base URL used for links/QR &
+\texttt{\{\ url,\allowbreak{}\ configured\ \}} (\texttt{configured} =
+\texttt{PUBLIC\_\allowbreak{}URL}/\texttt{RENDER\_\allowbreak{}EXTERNAL\_\allowbreak{}URL} set) \\
+GET
+\texttt{/\allowbreak{}api/\allowbreak{}qr?\allowbreak{}path=\allowbreak{}\&\allowbreak{}format=\allowbreak{}png\textbackslash{}\textbar{}svg\&\allowbreak{}scale=\allowbreak{}4-24\&\allowbreak{}download=\allowbreak{}1}
+& QR image for a page of this site & \texttt{image/\allowbreak{}png} or
+\texttt{image/\allowbreak{}svg+xml}; headers \texttt{X-QR-Link},
+\texttt{Content-Disposition} \\
+\end{longtable}
+
+\hypertarget{auth-profile}{%
+\subsection{Auth \& profile}\label{auth-profile}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3902}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2195}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3902}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Method \& path
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Body
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Notes
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+POST \texttt{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}register} &
+\texttt{\{\ name,\allowbreak{}\ email,\allowbreak{}\ password\ \}} & 409 if the email exists.
+Returns \texttt{\{\ token,\allowbreak{}\ user\ \}} \\
+POST \texttt{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}login} & \texttt{\{\ email,\allowbreak{}\ password\ \}} &
+\texttt{\{\ token,\allowbreak{}\ user\ \}} \\
+POST \texttt{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}logout} & --- & Deletes the session \\
+GET \texttt{/\allowbreak{}api/\allowbreak{}me} & --- &
+\texttt{\{\ user,\allowbreak{}\ favorites,\allowbreak{}\ cart,\allowbreak{}\ unread\ \}} \\
+PUT \texttt{/\allowbreak{}api/\allowbreak{}me} & \texttt{\{\ name,\allowbreak{}\ phone,\allowbreak{}\ location\ \}} & \\
+POST \texttt{/\allowbreak{}api/\allowbreak{}me/\allowbreak{}password} & \texttt{\{\ current,\allowbreak{}\ next\ \}} & \\
+POST \texttt{/\allowbreak{}api/\allowbreak{}me/\allowbreak{}addresses} / DELETE \texttt{/\allowbreak{}api/\allowbreak{}me/\allowbreak{}addresses/\allowbreak{}:\allowbreak{}i}
+& \texttt{\{\ address\ \}} & Max 8 saved \\
+POST \texttt{/\allowbreak{}api/\allowbreak{}favorites/\allowbreak{}:\allowbreak{}fabricId} & --- & Toggles.
+\texttt{\{\ saved,\allowbreak{}\ favorites\ \}} \\
+PUT \texttt{/\allowbreak{}api/\allowbreak{}cart} & \texttt{\{\ items:\allowbreak{}\ {[}.\allowbreak{}.\allowbreak{}.\allowbreak{}{]}\ \}} (≤ 50) &
+Every line is validated and priced \\
+\end{longtable}
+
+\hypertarget{orders-customer-owner-craftsman-admin}{%
+\subsection{Orders (customer, owner, craftsman,
+admin)}\label{orders-customer-owner-craftsman-admin}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3229}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.1771}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Method \& path
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Who
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Body / behaviour
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+POST \texttt{/\allowbreak{}api/\allowbreak{}orders} & customer, admin &
+\texttt{\{\ address,\allowbreak{}\ phone,\allowbreak{}\ notes?\allowbreak{},\allowbreak{}\ method:\allowbreak{}\ \textquotesingle{}card\textquotesingle{}\textbackslash{}\textbar{}\textquotesingle{}cod\textquotesingle{},\allowbreak{}\ card?\allowbreak{},\allowbreak{}\ saveAddress?\allowbreak{}\ \}}.
+Uses the server-side cart. Returns \texttt{\{\ orders:\allowbreak{}\ {[}.\allowbreak{}.\allowbreak{}.\allowbreak{}{]}\ \}}
+(one per store) \\
+GET \texttt{/\allowbreak{}api/\allowbreak{}orders} & any signed-in & Only orders the user may
+see (\texttt{canSeeOrder}) \\
+GET \texttt{/\allowbreak{}api/\allowbreak{}orders/\allowbreak{}:\allowbreak{}id} & same &
+\texttt{\{\ order,\allowbreak{}\ reviews\ \}} \\
+PATCH \texttt{/\allowbreak{}api/\allowbreak{}orders/\allowbreak{}:\allowbreak{}id} & see state machine &
+\texttt{\{\ action:\allowbreak{}\ \textquotesingle{}assign\textquotesingle{},\allowbreak{}\ personId\ \}}
+·
+\texttt{\{\ action:\allowbreak{}\ \textquotesingle{}advance\textquotesingle{}\ \}}
+·
+\texttt{\{\ action:\allowbreak{}\ \textquotesingle{}cancel\textquotesingle{},\allowbreak{}\ note?\allowbreak{}\ \}} \\
+POST \texttt{/\allowbreak{}api/\allowbreak{}orders/\allowbreak{}:\allowbreak{}id/\allowbreak{}messages} & participants &
+\texttt{\{\ text\ \}} (≤ 600) \\
+POST \texttt{/\allowbreak{}api/\allowbreak{}orders/\allowbreak{}:\allowbreak{}id/\allowbreak{}review} & the customer &
+\texttt{\{\ rating\ 1-5,\allowbreak{}\ text\ 4-600\ \}}. Only after Delivered,
+once \\
+\end{longtable}
+
+\hypertarget{bookings}{%
+\subsection{Bookings}\label{bookings}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3462}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2846}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3692}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Method \& path
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Who
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Body / behaviour
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+POST \texttt{/\allowbreak{}api/\allowbreak{}bookings} & customer &
+\texttt{\{\ kind:\allowbreak{}\ \textquotesingle{}craftsman\textquotesingle{}\textbackslash{}\textbar{}\textquotesingle{}designer\textquotesingle{},\allowbreak{}\ providerId,\allowbreak{}\ date,\allowbreak{}\ slot,\allowbreak{}\ note?\allowbreak{}\ \}} \\
+GET \texttt{/\allowbreak{}api/\allowbreak{}bookings} / GET \texttt{/\allowbreak{}api/\allowbreak{}bookings/\allowbreak{}:\allowbreak{}id} &
+participants, admin & \\
+PATCH \texttt{/\allowbreak{}api/\allowbreak{}bookings/\allowbreak{}:\allowbreak{}id} & provider/admin; customer for
+\texttt{cancel} &
+\texttt{\{\ action:\allowbreak{}\ \textquotesingle{}accept\textquotesingle{},\allowbreak{}\ price?\allowbreak{}\ \}}
+· \texttt{decline} · \texttt{complete} · \texttt{cancel} ·
+\texttt{\{\ action:\allowbreak{}\ \textquotesingle{}recommend\textquotesingle{},\allowbreak{}\ response,\allowbreak{}\ recommendations:\allowbreak{}\ {[}fabricId{]}\ \}} \\
+POST \texttt{/\allowbreak{}api/\allowbreak{}bookings/\allowbreak{}:\allowbreak{}id/\allowbreak{}messages} & participants &
+\texttt{\{\ text\ \}} \\
+POST \texttt{/\allowbreak{}api/\allowbreak{}bookings/\allowbreak{}:\allowbreak{}id/\allowbreak{}review} & the customer & After
+Completed, once \\
+\end{longtable}
+
+\hypertarget{notifications}{%
+\subsection{Notifications}\label{notifications}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.4286}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5714}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Method \& path
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Notes
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+GET \texttt{/\allowbreak{}api/\allowbreak{}notifications} & Latest 80 for the user \\
+POST \texttt{/\allowbreak{}api/\allowbreak{}notifications/\allowbreak{}read} & \texttt{\{\ id\ \}} marks one;
+empty body marks all \\
+\end{longtable}
+
+\hypertarget{catalogue-management}{%
+\subsection{Catalogue management}\label{catalogue-management}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2155}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3707}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4138}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Method \& path
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Who
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Notes
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+POST \texttt{/\allowbreak{}api/\allowbreak{}fabrics} & owner (own store), admin (\texttt{store}
+required) & name, price, type, palette, description (≥ 15), category,
+color, composition, use, stock, and \texttt{image} (library path)
+\textbf{or} \texttt{imageData} (data URL) \\
+PUT \texttt{/\allowbreak{}api/\allowbreak{}fabrics/\allowbreak{}:\allowbreak{}id} & owner (own), admin & Same fields \\
+DELETE \texttt{/\allowbreak{}api/\allowbreak{}fabrics/\allowbreak{}:\allowbreak{}id} & owner (own), admin & Soft delete.
+409 if it is a furniture piece's default fabric. Removed from all
+carts \\
+PUT \texttt{/\allowbreak{}api/\allowbreak{}stores/\allowbreak{}:\allowbreak{}id} & owner (own), admin & tagline, subtitle,
+about, phone, hours, address, offer, freeDelivery, \texttt{verified}
+(admin) \\
+PUT \texttt{/\allowbreak{}api/\allowbreak{}people/\allowbreak{}:\allowbreak{}id} & craftsman (own), admin & quote, role,
+skills (CSV), priceFrom, priceTo, duration \\
+PUT \texttt{/\allowbreak{}api/\allowbreak{}designers/\allowbreak{}:\allowbreak{}id} & designer (own), admin & bio, title,
+styles (CSV), price \\
+\end{longtable}
+
+\hypertarget{admin}{%
+\subsection{Admin}\label{admin}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Method \& path
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Notes
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+GET \texttt{/\allowbreak{}api/\allowbreak{}admin/\allowbreak{}users} · PATCH \texttt{/\allowbreak{}api/\allowbreak{}admin/\allowbreak{}users/\allowbreak{}:\allowbreak{}id}
+\texttt{\{\ role,\allowbreak{}\ link\ \}} · DELETE \texttt{/\allowbreak{}api/\allowbreak{}admin/\allowbreak{}users/\allowbreak{}:\allowbreak{}id} &
+Cannot change or delete self. \texttt{link} = storeId / personId /
+designerId \\
+PATCH \texttt{/\allowbreak{}api/\allowbreak{}admin/\allowbreak{}verify}
+\texttt{\{\ type:\allowbreak{}\ store\textbackslash{}\textbar{}craftsman\textbackslash{}\textbar{}designer,\allowbreak{}\ id,\allowbreak{}\ verified\ \}}
+& \\
+GET \texttt{/\allowbreak{}api/\allowbreak{}admin/\allowbreak{}reviews} · DELETE
+\texttt{/\allowbreak{}api/\allowbreak{}admin/\allowbreak{}reviews/\allowbreak{}:\allowbreak{}id} & Deleting recalculates the rating \\
+GET \texttt{/\allowbreak{}api/\allowbreak{}admin/\allowbreak{}stats} & gmv, commission, orders, active,
+cancelled, users, customers, bookings, fabrics, reviews,
+byStore{[}{]} \\
+POST \texttt{/\allowbreak{}api/\allowbreak{}admin/\allowbreak{}reset} & Re-seeds the database (all sessions
+are lost) \\
+GET \texttt{/\allowbreak{}api/\allowbreak{}export.\allowbreak{}xlsx?\allowbreak{}token=} & Owner: Stores/Fabrics/Orders
+for their store. Admin: plus Craftsmen, Designers, Bookings, Reviews,
+Users \\
+\end{longtable}
+
+\hypertarget{integrations}{%
+\section{Integrations}\label{integrations}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4124}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.0928}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4948}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Integration
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Used by
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+How
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Firebase Authentication (email/password) & App &
+\texttt{firebase\_\allowbreak{}auth}. Demo accounts are created on first tap \\
+Cloud Firestore & App & \texttt{cloud\_\allowbreak{}firestore} streams and
+transactions. Rules in \texttt{mobile/\allowbreak{}firestore.\allowbreak{}rules} \\
+Google Fonts CDN & Web, App & \texttt{\textless{}link\textgreater{}}
+in \texttt{index.\allowbreak{}html}; \texttt{google\_\allowbreak{}fonts} package \\
+Render (hosting) & Web & \texttt{render.\allowbreak{}yaml}.
+\texttt{RENDER\_\allowbreak{}EXTERNAL\_\allowbreak{}URL} is read automatically for QR links \\
+Payment gateway & --- & \textbf{None.} Payments are simulated \\
+\end{longtable}
+
+\hypertarget{key-technical-decisions}{%
+\section{Key technical decisions}\label{key-technical-decisions}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Decision
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Reason
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Trade-off
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Zero-dependency Node server & The brief asked for a simple local
+database with an Excel export and no ``weird'' setup. Nothing to
+install, nothing to break & Hand-written router, Excel and QR modules
+to maintain. No ORM or migrations \\
+JSON file database & Readable, portable, exportable; fits demo scale &
+Whole-file rewrite on each save; one process only; lost on ephemeral
+hosts \\
+Server is the source of truth for prices, stock, permissions &
+Prevents tampering from the browser & --- \\
+One order per store (web) & Each store confirms and ships its own
+items & The app models this differently (one order,
+\texttt{storeIds{[}{]}}) \\
+Hash routing & Works with any static fallback and no server routes &
+URLs contain \texttt{\#/} \\
+No Firebase Storage (app) & Owner requirement (cost) & Product photos
+are bundled assets or external URLs \\
+Rule-based assistant & Predictable, free, offline & Not conversational
+AI. It is labelled as such \\
+Server-generated QR codes & Links built from the server's configured
+public URL, never a hard-coded address. Same PNG/SVG for every client.
+No browser library needed & One extra endpoint \\
+\end{longtable}

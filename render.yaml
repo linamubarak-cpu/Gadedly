@@ -1,0 +1,11 @@
+# Render config. Note: Render asks for a card for Blueprints. Without a card, create the service by hand
+# (New → Web Service, Root Directory: web, Start: node server.js) or use the Dockerfile on Back4app (docs/04 § 4.7).
+services:
+  - type: web
+    name: gadedly
+    runtime: node
+    plan: free
+    rootDir: web
+    buildCommand: echo "no dependencies to install"
+    startCommand: node server.js
+    healthCheckPath: /api/health

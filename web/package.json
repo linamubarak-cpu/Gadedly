@@ -1,0 +1,18 @@
+{
+  "name": "gadedly-web",
+  "version": "1.0.0",
+  "description": "Gadedly furniture renovation marketplace \u2014 Node.js web app (no external dependencies)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "reset": "node -e \"require('fs').rmSync('data/db.json',{force:true});console.log('Database will be re-seeded on next start')\"",
+    "test": "node --test tests/unit/*.test.js",
+    "test:api": "node tests/api.test.js",
+    "test:e2e": "node tests/e2e.js",
+    "test:e2e-qr": "node tests/e2e-qr.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,19 @@
+{
+  "project_info": {
+    "project_number": "450987969243",
+    "project_id": "gadedly-2db3c",
+    "storage_bucket": "gadedly-2db3c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:450987969243:android:42a62f05279e5845121afe",
+        "android_client_info": { "package_name": "com.company.gadedly" }
+      },
+      "oauth_client": [],
+      "api_key": [{ "current_key": "AIzaSyARUjkrW0PtD1kOUJywjaK7gumCX8SOWEg" }],
+      "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+    }
+  ],
+  "configuration_version": "1"
+}

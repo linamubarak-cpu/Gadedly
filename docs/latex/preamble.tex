@@ -1,0 +1,73 @@
+% ---------- Gadedly documentation: shared preamble (pdfLaTeX) ----------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[a4paper,margin=2.2cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{xcolor}
+\definecolor{gadgreen}{HTML}{1E4A3B}
+\definecolor{gadcognac}{HTML}{C8925A}
+\definecolor{gadbg}{HTML}{F6F2EA}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{longtable,booktabs,array,calc}
+\usepackage{etoolbox}
+\AtBeginEnvironment{longtable}{\small}
+\setlength{\LTpre}{6pt}\setlength{\LTpost}{8pt}
+\renewcommand{\arraystretch}{1.25}
+\usepackage[htt]{hyphenat}          % allow breaks inside \texttt{} (paths, routes)
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible,keepspaces=true,
+  backgroundcolor=\color{gadbg},frame=single,rulecolor=\color{gadbg},framesep=6pt,xleftmargin=6pt,xrightmargin=6pt,
+  aboveskip=8pt,belowskip=8pt,showstringspaces=false,upquote=true}
+\usepackage{enumitem}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt plus 2pt}
+\usepackage{titlesec}
+\titleformat{\chapter}[display]{\normalfont\bfseries\color{gadgreen}}{\large\color{gadcognac}\MakeUppercase{\chaptertitlename}~\thechapter}{4pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{0pt}{24pt}
+\titleformat*{\section}{\Large\bfseries\color{gadgreen}}
+\titleformat*{\subsection}{\large\bfseries\color{gadgreen}}
+\titleformat*{\subsubsection}{\normalsize\bfseries}
+\setcounter{secnumdepth}{2}\setcounter{tocdepth}{1}
+\usepackage{caption}
+\captionsetup{font=small,labelfont={bf,color=gadgreen}}
+\usepackage{fancyhdr}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\color{gadgreen}\textbf{Gadedly}}\fancyhead[R]{\small\color{gray}\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\usepackage{bookmark}
+% severity markers used in the Handover chapter
+\newcommand{\sevdot}[1]{\textcolor{#1}{\large$\bullet$}}
+\newcommand{\sevhigh}{\sevdot{red!75!black}\,High}
+\newcommand{\sevmed}{\sevdot{orange}\,Medium}
+\newcommand{\sevlow}{\sevdot{yellow!70!black}\,Low}
+% characters used in the Markdown sources
+\DeclareUnicodeCharacter{00B7}{\textperiodcentered}
+\DeclareUnicodeCharacter{2705}{\textcolor{gadgreen}{$\checkmark$}}
+\DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}
+\DeclareUnicodeCharacter{2190}{\ensuremath{\leftarrow}}
+\DeclareUnicodeCharacter{2264}{\ensuremath{\leq}}
+\DeclareUnicodeCharacter{2265}{\ensuremath{\geq}}
+\DeclareUnicodeCharacter{00D7}{\ensuremath{\times}}
+\DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+\DeclareUnicodeCharacter{203A}{\guilsinglright}
+\DeclareUnicodeCharacter{2610}{\ensuremath{\square}}
+\DeclareUnicodeCharacter{2612}{\ensuremath{\boxtimes}}
+% title page
+\newcommand{\gadtitle}[2]{%
+  \begin{titlepage}\centering
+    \vspace*{3cm}{\includegraphics[width=0.55\textwidth]{images/gadedly.png}\par}
+    \vspace{1.5cm}{\color{gadgreen}\Huge\bfseries #1\par}
+    \vspace{0.4cm}{\Large\color{gadcognac} #2\par}
+    \vfill
+    {\large Furniture-renovation marketplace\,---\,Website (Node.js) \& Mobile app (Flutter + Firebase)\par}
+    \vspace{0.3cm}{\color{gray} Version 1.0 \textperiodcentered{} December 2026\par}
+  \end{titlepage}}

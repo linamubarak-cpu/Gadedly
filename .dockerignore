@@ -1,0 +1,10 @@
+mobile/
+docs/
+.git/
+**/node_modules/
+web/data/db.json
+web/data/db.json.*
+web/data/uploads/
+web/tests/
+*.zip
+*.xlsx

@@ -1,0 +1,360 @@
+\hypertarget{handover}{%
+\chapter{Handover}\label{handover}}
+
+\hypertarget{implementation-status-december-2026}{%
+\section{Implementation status (December
+2026)}\label{implementation-status-december-2026}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Area
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Website
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Mobile app
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Public catalogue: stores, store catalogue, fabric details, furniture
+configurator, search, craftsmen, designers & ✅ Complete & ✅
+Complete \\
+Renovation Assistant (rule-based) & ✅ & ✅ \\
+Accounts: register, login, logout, profile, addresses & ✅ (+ change
+password) & ✅ (+ password-reset email) \\
+Cart, checkout (simulated card / COD), order split per store & ✅ & ✅
+(single order, \texttt{storeIds{[}{]}}) \\
+7-step order tracking, messages, cancel, review & ✅ & ✅ \\
+Bookings: craftsman quotes, designer consultations, recommendations &
+✅ & ✅ \\
+Notifications for every role & ✅ (30 s polling) & ✅ (live
+streams) \\
+Store owner dashboard & ✅ & ✅ \\
+Craftsman dashboard & ✅ & ✅ \\
+Interior designer dashboard & ✅ & ✅ \\
+Admin console & ✅ & --- not built \\
+Excel export & ✅ (admin: whole DB; owner: own store) & --- \\
+Share links \& QR codes & ✅ & --- \\
+Automated tests & Unit (QR), API smoke, two Playwright E2E suites,
+\textbf{all passing} & \texttt{flutter\ test} model tests \\
+Deployment config & \texttt{render.\allowbreak{}yaml} & Firebase project
+configured; store builds not produced \\
+\end{longtable}
+
+\textbf{Last verified:} \texttt{npm\ test} (7/7 pass),
+\texttt{npm\ run\ test:\allowbreak{}api} (full multi-role flow),
+\texttt{npm\ run\ test:\allowbreak{}e2e} (0 errors across customer, owner,
+craftsman, designer, admin and mobile viewport),
+\texttt{npm\ run\ test:\allowbreak{}e2e-qr} (0 errors, run both with and without
+\texttt{PUBLIC\_\allowbreak{}URL}).
+
+\hypertarget{feature-inventory-quick-reference}{%
+\section{Feature inventory (quick
+reference)}\label{feature-inventory-quick-reference}}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Customer (web)}:
+
+  \begin{itemize}
+  \tightlist
+  \item
+    Splash on first visit.
+  \item
+    Home, Stores with filters, Store catalogue (chips, Furniture,
+    Store Info, Reviews, Share), Fabric details (colours, stock,
+    estimator, sofa/armchair preview, tabs, QR), Furniture
+    configurator, Search.
+  \item
+    Assistant, Craftsmen (sort, Request Quote), Designers (Book
+    Consultation).
+  \item
+    Order Summary \& Payment, Thank-you page, My Orders, Track Your
+    Order, Booking detail.
+  \item
+    Profile (My Profile, My Orders, My Bookings, Saved Fabrics,
+    Addresses, Notifications, Security, Logout), Notifications.
+  \end{itemize}
+\item
+  \textbf{Store owner:} Dashboard, My Store, Products CRUD, Orders (+
+  detail: confirm/decline/assign/hand over/messages), Analytics,
+  Reviews, Notifications, Settings (account, password, store QR,
+  Excel).
+\item
+  \textbf{Craftsman:} Dashboard (KPIs, Recent Orders, earnings,
+  upcoming visits), My Services, Orders (advance jobs), Portfolio,
+  Reviews, Notifications, Settings (QR).
+\item
+  \textbf{Designer:} Dashboard (KPIs, income chart, upcoming),
+  Consultations (+ recommend fabrics), Portfolio, Reviews,
+  Notifications, Settings (QR).
+\item
+  \textbf{Admin:} Overview, Users, Stores, Craftsmen, Designers,
+  Orders, Bookings, Fabrics, Reviews, Notifications, Data \& Excel
+  (export, reset, public URL, QR).
+\end{itemize}
+
+\hypertarget{known-issues-limitations}{%
+\section{Known issues \& limitations}\label{known-issues-limitations}}
+
+Severity: \sevhigh{} must address before real launch · \sevmed{}
+important · \sevlow{} minor.
+
+\hypertarget{architecture-data}{%
+\subsection{Architecture \& data}\label{architecture-data}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.0833}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.0926}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3796}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.4444}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\#
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Sev
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Issue
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Detail
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+1 & \sevhigh{} & \textbf{Website and app do not share data} & Web uses
+\texttt{web/\allowbreak{}data/\allowbreak{}db.\allowbreak{}json}; the app uses Firestore. Orders placed in
+one never appear in the other \\
+2 & \sevmed{} & \textbf{Business rules differ between clients} &
+Platform fee: web records 8\% \texttt{commission} deducted from the
+store and does not charge the customer, while the app adds an 8\%
+\texttt{platformFee} to the customer's total. Multi-store carts: web
+creates one order per store, the app one order with
+\texttt{storeIds{[}{]}}. Cancelled status: web
+\texttt{\textquotesingle{}cancelled\textquotesingle{}}, app
+\texttt{-1} \\
+3 & \sevhigh{} & JSON file database & Whole document rewritten on
+every save. Single process only. No concurrency control between
+instances. Fine for demos, not for production load \\
+4 & \sevhigh{} & Ephemeral hosting & On Render's free tier,
+\texttt{db.\allowbreak{}json} and \texttt{uploads/} are wiped on every restart,
+sleep or redeploy, so data returns to the demo seed \\
+5 & \sevlow{} & Leftover fields & \texttt{db.\allowbreak{}samples} (unused),
+\texttt{testimonials} (served by \texttt{/\allowbreak{}api/\allowbreak{}bootstrap} but not shown
+by the current UI), \texttt{Store.\allowbreak{}compare} /
+\texttt{localStorage{[}\textquotesingle{}gadedly.\allowbreak{}compare\textquotesingle{}{]}}
+(no compare UI) \\
+6 & \sevlow{} & No catalogue creation UI & Stores, craftsmen,
+designers and furniture pieces can be edited but not created or
+deleted from the UI. They come from \texttt{seed.\allowbreak{}json}. The admin
+cannot create user accounts directly (users register, then the admin
+changes their role) \\
+\end{longtable}
+
+\hypertarget{security}{%
+\subsection{Security}\label{security}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.0804}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.0893}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.4018}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.4286}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\#
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Sev
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Issue
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Detail
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+7 & \sevhigh{} & \textbf{Payments are simulated} & No gateway. Card
+numbers are only format-checked, never stored (only the last 4 digits
+are kept) \\
+8 & \sevhigh{} & \textbf{Firestore rules are permissive} (app) & Any
+signed-in user can write the catalogue, update any order or booking,
+and create notifications. Roles live in the user's own profile
+document, so the client can change them. The app README already flags
+this \\
+9 & \sevmed{} & No login rate limiting / lockout & Brute-force
+protection is absent on \texttt{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}login} \\
+10 & \sevmed{} & Token in query string for Excel download &
+\texttt{/\allowbreak{}api/\allowbreak{}export.\allowbreak{}xlsx?\allowbreak{}token=} can end up in browser history or
+proxy logs. A short-lived download token would be safer \\
+11 & \sevmed{} & No password reset / email verification on web &
+``Forgot password'' does not exist on the website \\
+12 & \sevlow{} & Sessions never pruned & Expired sessions are deleted
+only when they are next used. Admin reset clears all sessions \\
+13 & \sevlow{} & QR link fallback & Without
+\texttt{PUBLIC\_\allowbreak{}URL}/\texttt{RENDER\_\allowbreak{}EXTERNAL\_\allowbreak{}URL}, the base URL is
+taken from the request's (validated) \texttt{Host} header. Set
+\texttt{PUBLIC\_\allowbreak{}URL} in production \\
+\end{longtable}
+
+\hypertarget{product-ux}{%
+\subsection{Product / UX}\label{product-ux}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.0796}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.0796}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.4159}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.4248}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\#
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Sev
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Issue
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Detail
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+14 & \sevlow{} & Store views are not de-duplicated & Every store-page
+open counts as a view \\
+15 & \sevlow{} & Estimated delivery date is fixed & It is always order
+date + 7 days \\
+16 & \sevlow{} & Modal stays open on hash change & A modal open while
+the route changes (e.g.~browser Back) is not closed automatically \\
+17 & \sevlow{} & Footer business links & ``Store owner / Craftsman /
+Designer / Admin login'' all lead to the same sign-in page (by design:
+one login, role decides the dashboard) \\
+18 & \sevlow{} & English only, EGP only & No Arabic / RTL \\
+19 & \sevlow{} & Mobile: only one demo account per business role &
+Other stores and craftsmen need their account's \texttt{role} +
+\texttt{linkedId} set in Firestore manually (there is no admin app) \\
+20 & \sevlow{} & Google Fonts from CDN & Offline or blocked networks
+fall back to system fonts \\
+21 & \sevlow{} & No CI & Tests are run manually (see Technical Guide §
+4.5) \\
+\end{longtable}
+
+\hypertarget{recommendations-for-future-development}{%
+\section{Recommendations for future
+development}\label{recommendations-for-future-development}}
+
+\textbf{Phase 1: make it production-safe}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  \textbf{Pick one backend} for both clients (resolves \#1 and \#2).
+  Two options:
+
+  \begin{itemize}
+  \tightlist
+  \item
+    Have the Flutter app call the website's REST API.
+  \item
+    Move the website onto Firestore/Firebase Auth with Cloud Functions
+    enforcing the order rules.
+  \end{itemize}
+
+  Then align the fee model and the multi-store order model in one
+  place.
+\item
+  \textbf{Replace the JSON file} with a real database (PostgreSQL or
+  SQLite on a persistent disk). The \texttt{DB.\allowbreak{}get()/\allowbreak{}save()} layer is
+  the only module that touches storage, which keeps the migration
+  contained.
+\item
+  \textbf{Integrate a payment gateway} suitable for Egypt (for example
+  Paymob or Fawry), with webhooks marking orders as paid.
+\item
+  \textbf{Harden auth:}
+
+  \begin{itemize}
+  \tightlist
+  \item
+    Login rate limiting.
+  \item
+    Password reset by email.
+  \item
+    Short-lived signed download links.
+  \item
+    Session cleanup job.
+  \item
+    For the app: Firebase custom claims for roles and strict Firestore
+    rules (only the store or the assigned craftsman may change an
+    order's status, and only the next step).
+  \end{itemize}
+\item
+  \textbf{Persistent uploads:} object storage (S3/R2) or a persistent
+  disk.
+\end{enumerate}
+
+\textbf{Phase 2: product}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\setcounter{enumi}{5}
+\tightlist
+\item
+  Admin UI to create stores, craftsmen, designers, furniture pieces
+  and accounts.
+\item
+  Email/SMS/push notifications (the in-app notification records
+  already exist; add delivery channels).
+\item
+  Arabic localisation with RTL layout.
+\item
+  Real delivery tracking and ETAs per store. De-duplicated view
+  analytics.
+\item
+  Admin app screens in Flutter if mobile administration is needed.
+  QR/share in the app via a package such as \texttt{share\_\allowbreak{}plus},
+  reusing \texttt{/\allowbreak{}api/\allowbreak{}qr} once the backends are unified.
+\end{enumerate}
+
+\textbf{Phase 3: engineering}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\setcounter{enumi}{10}
+\tightlist
+\item
+  CI (GitHub Actions): \texttt{npm\ test} on every push; API + E2E
+  suites against a started server; \texttt{flutter\ test}.
+\item
+  Remove the leftovers listed in \#5. Consider bundling and minifying
+  the frontend if it grows.
+\end{enumerate}
+
+\hypertarget{handover-checklist}{%
+\section{Handover checklist}\label{handover-checklist}}
+
+\begin{itemize}
+\tightlist
+\item[$\square$]
+  Clone the repo and run \texttt{cd\ web\ \&\allowbreak{}\&\allowbreak{}\ node\ server.\allowbreak{}js}. Sign
+  in with each demo account.
+\item[$\square$]
+  Run \texttt{npm\ test}, then \texttt{npm\ run\ test:\allowbreak{}api} and
+  \texttt{npm\ run\ test:\allowbreak{}e2e} against a fresh DB.
+\item[$\square$]
+  Deploy to Render (or another host) and set \texttt{PUBLIC\_\allowbreak{}URL}.
+  Generate a QR code and scan it with a phone.
+\item[$\square$]
+  Mobile: get access to Firebase project \texttt{gadedly-2db3c} (owner
+  must add you). Run \texttt{flutter\ test} and \texttt{flutter\ run}.
+\item[$\square$]
+  Read 05 § 5.3 before any public launch.
+\end{itemize}
+
+Credentials in this repository are \textbf{demo-only} (seeded
+passwords, Firebase client keys that are public by design). Change or
+remove the demo accounts before going live.

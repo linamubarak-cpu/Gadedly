@@ -1,0 +1,423 @@
+\hypertarget{technical-guide}{%
+\chapter{Technical Guide}\label{technical-guide}}
+
+\hypertarget{repository-layout}{%
+\section{Repository layout}\label{repository-layout}}
+
+\begin{lstlisting}
+gadedly/
+|-- README.md                 project overview
+|-- render.yaml               Render config (deploys web/)
+|-- Dockerfile                container for Back4app / any Docker host
+|-- gadedly-database.xlsx     catalogue as an Excel workbook (reference copy)
+|-- docs/                     <- this documentation
+|-- web/                      WEBSITE
+|   |-- server.js             HTTP server, REST API, static files, QR endpoints
+|   |-- package.json          npm scripts (no dependencies)
+|   |-- lib/
+|   |   |-- db.js             JSON database: load/save/reset/seed, password hashing
+|   |   |-- xlsx.js           Excel (.xlsx) writer
+|   |   `-- qr.js             QR code encoder + PNG/SVG writers
+|   |-- data/
+|   |   |-- seed.json         catalogue source (stores, people, designers, fabrics, furniture)
+|   |   |-- db.json           live database (generated, git-ignored)
+|   |   `-- uploads/          uploaded fabric photos (generated, git-ignored)
+|   |-- public/               index.html, styles.css, js/*.js, assets/ (brand, fabrics, people, stores)
+|   `-- tests/                unit/qr.test.js, api.test.js, e2e.js, e2e-qr.js
+`-- mobile/                   FLUTTER APP
+    |-- pubspec.yaml
+    |-- lib/                  main.dart, firebase_options.dart, models/, providers/, services/, screens/, widgets/, theme/
+    |-- assets/               data/seed.json, images/
+    |-- firebase_config/      google-services.json, GoogleService-Info.plist
+    |-- firestore.rules
+    `-- test/models_test.dart
+\end{lstlisting}
+
+\hypertarget{website-installation-running}{%
+\section{Website: installation \&
+running}\label{website-installation-running}}
+
+\textbf{Requirements:} Node.js 18 or newer (22 LTS recommended). No
+\texttt{npm\ install} is needed to run the server.
+
+\begin{lstlisting}
+cd web
+node server.js            # or: npm start
+# -> Gadedly is running ->  http://localhost:3000
+\end{lstlisting}
+
+On the first start, the server creates \texttt{data/\allowbreak{}db.\allowbreak{}json} from
+\texttt{data/\allowbreak{}seed.\allowbreak{}json} and generated demo history. The console lists
+every demo account and the public URL used for QR codes.
+
+\hypertarget{demo-accounts}{%
+\subsection{Demo accounts}\label{demo-accounts}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2267}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.6400}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.1333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Role
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Email
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Password
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Customer & customer@gadedly.com & demo1234 \\
+Store owner & raytex@ · texmar@ · shatta@ · elgabry@ ·
+elkhawaga@gadedly.com & store1234 \\
+Craftsman & karim@ · hassan@ · sherif@ · omar@ · mahmoud@gadedly.com &
+craft1234 \\
+Interior designer & designer@ · sara@ · omar.tarek@gadedly.com &
+design1234 \\
+Admin & admin@gadedly.com & admin1234 \\
+\end{longtable}
+
+\hypertarget{configuration-environment-variables}{%
+\section{Configuration (environment
+variables)}\label{configuration-environment-variables}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2442}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.1977}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5581}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Variable
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Default
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Purpose
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{PORT} & \texttt{3000} & HTTP port. Hosts such as Render set it
+automatically \\
+\texttt{PUBLIC\_\allowbreak{}URL} & \emph{(unset)} & Public address of the site,
+e.g.~\texttt{https:\allowbreak{}/\allowbreak{}/\allowbreak{}gadedly.\allowbreak{}onrender.\allowbreak{}com}. Used for \textbf{share
+links and QR codes}. Must start with \texttt{http:\allowbreak{}/\allowbreak{}/} or
+\texttt{https:\allowbreak{}/\allowbreak{}/}; otherwise the server refuses to start. A trailing
+\texttt{/} is removed \\
+\texttt{RENDER\_\allowbreak{}EXTERNAL\_\allowbreak{}URL} & \emph{(set by Render)} & Used when
+\texttt{PUBLIC\_\allowbreak{}URL} is not set \\
+\texttt{GADEDLY\_\allowbreak{}DATA\_\allowbreak{}DIR} & \texttt{web/\allowbreak{}data} & Folder for
+\texttt{db.\allowbreak{}json} and \texttt{uploads/}. Point it at a persistent disk
+in production \\
+\end{longtable}
+
+If neither URL variable is set, links are built from the address of
+each request (\texttt{Host} / \texttt{X-Forwarded-Host} /
+\texttt{X-Forwarded-Proto}). That is fine locally. Set
+\texttt{PUBLIC\_\allowbreak{}URL} in production so every QR code has the same
+correct address.
+
+Example:
+
+\begin{lstlisting}
+PUBLIC_URL=https://gadedly.example.com PORT=8080 GADEDLY_DATA_DIR=/var/lib/gadedly node server.js
+\end{lstlisting}
+
+Business constants live in the database \texttt{settings} object,
+seeded in \texttt{lib/\allowbreak{}db.\allowbreak{}js\ →\ seedDatabase()}: \texttt{deliveryFee}
+50, \texttt{pieceDeliveryFee} 350, \texttt{platformFee} 0.08. The
+session lifetime (30 days) is \texttt{SESSION\_\allowbreak{}DAYS} in
+\texttt{server.\allowbreak{}js}.
+
+\hypertarget{database-setup-maintenance}{%
+\section{Database setup \&
+maintenance}\label{database-setup-maintenance}}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Nothing to install.} The database is \texttt{data/\allowbreak{}db.\allowbreak{}json}.
+  It is created automatically and re-created if deleted.
+\item
+  \textbf{Reset to demo data:} run \texttt{npm\ run\ reset} (deletes
+  \texttt{db.\allowbreak{}json}, and the next start re-seeds), or use Admin → Data
+  \& Excel → Reset database.
+\item
+  \textbf{Change the catalogue:} edit \texttt{data/\allowbreak{}seed.\allowbreak{}json} (stores,
+  people, designers, fabrics, furniture), then reset. Add any new
+  images under \texttt{public/\allowbreak{}assets/\allowbreak{}…} and reference them relative to
+  \texttt{assets/}, e.g.~\texttt{fabrics/\allowbreak{}f26.\allowbreak{}jpg}.
+\item
+  \textbf{Backups:} copy \texttt{data/\allowbreak{}db.\allowbreak{}json} and
+  \texttt{data/\allowbreak{}uploads/}. Unreadable files are renamed
+  \texttt{db.\allowbreak{}json.\allowbreak{}broken-\textless{}time\textgreater{}}, and files
+  from an older schema are renamed
+  \texttt{db.\allowbreak{}json.\allowbreak{}v1-backup-\textless{}time\textgreater{}}, before
+  re-seeding.
+\item
+  \textbf{Export:} Admin → Data \& Excel → \emph{Download
+  gadedly.xlsx}, or
+  \texttt{GET\ /\allowbreak{}api/\allowbreak{}export.\allowbreak{}xlsx?\allowbreak{}token=\allowbreak{}\textless{}admin\ token\textgreater{}}.
+\item
+  \textbf{Schema changes:} bump \texttt{version} in
+  \texttt{seedDatabase()} and handle the upgrade in \texttt{load()}.
+  Today \texttt{load()} re-seeds any file whose version is below 2.
+\end{itemize}
+
+\hypertarget{testing}{%
+\section{Testing}\label{testing}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.1933}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4034}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4034}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Command (run in \texttt{web/})
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+What it does
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Needs
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{npm\ test} & Unit tests (\texttt{node:\allowbreak{}test}): QR encoder
+structure, format bits, PNG/SVG output, \texttt{/\allowbreak{}api/\allowbreak{}qr} +
+\texttt{/\allowbreak{}api/\allowbreak{}app-url} including \texttt{PUBLIC\_\allowbreak{}URL} and link
+validation. Starts its own server on a random port with a temporary
+data dir & Node 22+ (glob support in \texttt{node\ -\/\allowbreak{}-test}) \\
+\texttt{npm\ run\ test:\allowbreak{}api} & API smoke test across all five roles:
+order flow, permissions, bookings, recommendations, notifications,
+stats, Excel & Server running on a \textbf{fresh} DB; \texttt{BASE}
+(default \texttt{http:\allowbreak{}/\allowbreak{}/\allowbreak{}localhost:\allowbreak{}3000}) \\
+\texttt{npm\ run\ test:\allowbreak{}e2e} & Playwright browser test: every customer
+page, all dashboards, full order flow, mobile viewport, console-error
+check. Saves screenshots to \texttt{tests/\allowbreak{}screenshots/} & Server on a
+fresh DB;
+\texttt{npm\ i\ -D\ playwright\ \&\allowbreak{}\&\allowbreak{}\ npx\ playwright\ install\ chromium}
+(or \texttt{CHROME\_\allowbreak{}PATH=\allowbreak{}/\allowbreak{}path/\allowbreak{}to/\allowbreak{}chrome}) \\
+\texttt{npm\ run\ test:\allowbreak{}e2e-qr} & Playwright test for Share \& QR:
+modal, downloads, copy, page switching, footer fallback, owner and
+admin entry points, mobile layout & Same. Set
+\texttt{EXPECT=\allowbreak{}\textless{}PUBLIC\_\allowbreak{}URL\textgreater{}} if the server was
+started with one \\
+\end{longtable}
+
+Fresh database for the API/E2E tests:
+
+\begin{lstlisting}
+npm run reset && PORT=3000 node server.js &      # terminal 1
+npm run test:api && npm run test:e2e             # terminal 2
+\end{lstlisting}
+
+\textbf{Mobile:} \texttt{cd\ mobile\ \&\allowbreak{}\&\allowbreak{}\ flutter\ test} (model and
+formatting tests).
+
+\hypertarget{mobile-app-setup-running}{%
+\section{Mobile app: setup \&
+running}\label{mobile-app-setup-running}}
+
+Requirements: Flutter 3.24+ (Dart 3.3+), Android SDK or Xcode, and
+access to Firebase project \texttt{gadedly-2db3c}.
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  Generate the platform folders. The package name must match Firebase:
+
+\begin{lstlisting}
+cd mobile
+flutter create . --org com.company --project-name gadedly --platforms android,ios
+flutter pub get
+\end{lstlisting}
+\item
+  Copy \texttt{firebase\_\allowbreak{}config/\allowbreak{}google-services.\allowbreak{}json} to
+  \texttt{android/\allowbreak{}app/}, and \texttt{GoogleService-Info.\allowbreak{}plist} to
+  \texttt{ios/\allowbreak{}Runner/} (add it in Xcode).
+\item
+  Set Android \texttt{minSdk\ =\allowbreak{}\ 23} and iOS
+  \texttt{platform\ :\allowbreak{}ios,\allowbreak{}\ \textquotesingle{}13.\allowbreak{}0\textquotesingle{}}.
+\item
+  In the Firebase console:
+
+  \begin{itemize}
+  \tightlist
+  \item
+    Enable \textbf{Authentication → Email/Password}.
+  \item
+    Create \textbf{Firestore}, then paste \texttt{firestore.\allowbreak{}rules} and
+    publish.
+  \item
+    No Storage or billing is needed.
+  \end{itemize}
+\item
+  Run \texttt{flutter\ run\ -d\ chrome}, or pick a device.
+\item
+  Tap a demo account. The first sign-in uploads the catalogue to
+  Firestore.
+\end{enumerate}
+
+The Android, iOS and web keys are already in
+\texttt{lib/\allowbreak{}firebase\_\allowbreak{}options.\allowbreak{}dart}. To point the app at another
+Firebase project, run \texttt{flutterfire\ configure} or replace that
+file and the two config files.
+
+\hypertarget{deployment}{%
+\section{Deployment}\label{deployment}}
+
+\hypertarget{website-on-back4app-containers-free-no-credit-card}{%
+\subsection{Website on Back4app Containers (free, no credit
+card)}\label{website-on-back4app-containers-free-no-credit-card}}
+
+The repository root contains a \texttt{Dockerfile} (Node 22 Alpine,
+port 8080, health check \texttt{/\allowbreak{}api/\allowbreak{}health}) and a
+\texttt{.\allowbreak{}dockerignore}.
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Sign up at back4app.com. It asks for no card. Open
+  \textbf{Containers} (also called ``Web Deployment'').
+\item
+  \textbf{Connect GitHub} and give it access to the Gadedly
+  repository. Choose the repository and keep the root directory as the
+  repo root, where the \texttt{Dockerfile} is. Press \textbf{Deploy}.
+\item
+  When the build finishes, the app gets a public
+  \texttt{https:\allowbreak{}/\allowbreak{}/\allowbreak{}…b4a.\allowbreak{}run} address. Open it to check it works.
+\item
+  \emph{(Recommended)} Under \textbf{Settings → Environment
+  variables}, add \texttt{PUBLIC\_\allowbreak{}URL} with that address, then
+  redeploy so every QR code uses it. Without it, links are taken from
+  the request, which also works behind Back4app's proxy.
+\item
+  Free-tier limits: small container (about 256 MB RAM, 0.25 shared
+  CPU). The filesystem is not persistent, so data returns to the demo
+  seed after a restart or redeploy.
+\end{enumerate}
+
+The same \texttt{Dockerfile} works on any Docker host:
+\texttt{docker\ build\ -t\ gadedly\ .\allowbreak{}\ \&\allowbreak{}\&\allowbreak{}\ docker\ run\ -p\ 8080:\allowbreak{}8080\ -e\ PUBLIC\_\allowbreak{}URL=\allowbreak{}https:\allowbreak{}/\allowbreak{}/\allowbreak{}your-domain\ gadedly}.
+
+\hypertarget{website-on-render-free-tier}{%
+\subsection{Website on Render (free
+tier)}\label{website-on-render-free-tier}}
+
+\begin{quote}
+Render asks for a card when deploying a \textbf{Blueprint}
+(\texttt{render.\allowbreak{}yaml}), and on some accounts or regions for any
+service. If that happens, use Back4app above.
+\end{quote}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Push the repository to GitHub.
+\item
+  On render.com, choose \textbf{New → Web Service} (not Blueprint),
+  pick the repo, then set Root Directory \texttt{web}, Build
+  \texttt{echo\ ok}, Start \texttt{node\ server.\allowbreak{}js}, Instance type
+  \textbf{Free}.
+\item
+  \emph{(Optional)} Add the environment variable \texttt{PUBLIC\_\allowbreak{}URL}
+  = your final URL, which you need if you attach a custom domain.
+  Without it, Render's \texttt{RENDER\_\allowbreak{}EXTERNAL\_\allowbreak{}URL} is used
+  automatically.
+\item
+  Free-tier behaviour:
+
+  \begin{itemize}
+  \tightlist
+  \item
+    The service sleeps after 15 minutes without traffic and takes
+    about a minute to wake up.
+  \item
+    The filesystem is \textbf{ephemeral}: \texttt{db.\allowbreak{}json} and uploads
+    reset to demo data on every restart or redeploy.
+  \item
+    For persistent data, use a paid instance with a disk and set
+    \texttt{GADEDLY\_\allowbreak{}DATA\_\allowbreak{}DIR} to the disk path.
+  \end{itemize}
+\end{enumerate}
+
+\hypertarget{any-other-host-vps-docker-railway-fly.io}{%
+\subsection{Any other host (VPS, Docker, Railway,
+Fly.io\ldots)}\label{any-other-host-vps-docker-railway-fly.io}}
+
+\begin{itemize}
+\tightlist
+\item
+  Run \texttt{node\ server.\allowbreak{}js} behind a reverse proxy (nginx, Caddy)
+  that terminates HTTPS. Forward \texttt{Host} and
+  \texttt{X-Forwarded-Proto}, or simply set \texttt{PUBLIC\_\allowbreak{}URL}.
+\item
+  Keep \texttt{GADEDLY\_\allowbreak{}DATA\_\allowbreak{}DIR} on persistent storage and back it
+  up.
+\item
+  Run \textbf{one instance only}. The JSON database is not safe for
+  several processes writing at once.
+\end{itemize}
+
+\hypertarget{mobile}{%
+\subsection{Mobile}\label{mobile}}
+
+Build release binaries with \texttt{flutter\ build\ apk} /
+\texttt{flutter\ build\ ipa} / \texttt{flutter\ build\ web}. Before a
+public launch, tighten \texttt{firestore.\allowbreak{}rules} (see Handover).
+
+\hypertarget{adding-features-conventions}{%
+\section{Adding features:
+conventions}\label{adding-features-conventions}}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{New API endpoint:}
+
+  \begin{itemize}
+  \tightlist
+  \item
+    Add
+    \texttt{route(\textquotesingle{}METHOD\textquotesingle{},\allowbreak{}\ \textquotesingle{}/\allowbreak{}api/\allowbreak{}path/\allowbreak{}:\allowbreak{}id\textquotesingle{},\allowbreak{}\ (ctx)\ =\allowbreak{}\textgreater{}\ \{\ …\ \})}
+    in \texttt{server.\allowbreak{}js}.
+  \item
+    Validate input with \texttt{str()} / \texttt{num()}.
+  \item
+    Authorise with \texttt{requireUser(ctx,\allowbreak{}\ .\allowbreak{}.\allowbreak{}.\allowbreak{}roles)}.
+  \item
+    Throw with \texttt{fail(status,\allowbreak{}\ message)}.
+  \item
+    Mutate \texttt{DB.\allowbreak{}get()}, then call \texttt{DB.\allowbreak{}save()}.
+  \item
+    Return a plain object.
+  \end{itemize}
+\item
+  \textbf{New page:} add
+  \texttt{Router.\allowbreak{}on(\textquotesingle{}/\allowbreak{}path/\allowbreak{}:\allowbreak{}id\textquotesingle{},\allowbreak{}\ (params,\allowbreak{}\ query)\ =\allowbreak{}\textgreater{}\ …,\allowbreak{}\ \{\ auth,\allowbreak{}\ roles,\allowbreak{}\ dash\ \})}
+  in the matching file. Render with \texttt{page(html)}, or
+  \texttt{bizShell(.\allowbreak{}.\allowbreak{}.\allowbreak{})} for a dashboard. Escape all data with
+  \texttt{esc()}.
+\item
+  \textbf{New button behaviour:} add
+  \texttt{Actions{[}\textquotesingle{}my-action\textquotesingle{}{]}\ =\allowbreak{}\ (el)\ =\allowbreak{}\textgreater{}\ …}
+  and use \texttt{data-act=\allowbreak{}"my-action"} in the markup.
+\item
+  \textbf{Script loading:} files are classic scripts that share global
+  scope, so add new files to \texttt{index.\allowbreak{}html} \textbf{before}
+  \texttt{main.\allowbreak{}js}. Bump the \texttt{?\allowbreak{}v=} number on every script and
+  stylesheet tag when deploying changes, so browsers fetch the new
+  files.
+\item
+  \textbf{Styles:} use the CSS custom properties in
+  \texttt{styles.\allowbreak{}css} (\texttt{-\/\allowbreak{}-green}, \texttt{-\/\allowbreak{}-cognac},
+  \texttt{-\/\allowbreak{}-bg}, \texttt{-\/\allowbreak{}-border}, \texttt{-\/\allowbreak{}-ink}\ldots) and
+  the existing component classes (\texttt{.\allowbreak{}btn}, \texttt{.\allowbreak{}card},
+  \texttt{.\allowbreak{}panel}, \texttt{.\allowbreak{}kpi}, \texttt{.\allowbreak{}table}, \texttt{.\allowbreak{}chip},
+  \texttt{.\allowbreak{}field}).
+\end{itemize}

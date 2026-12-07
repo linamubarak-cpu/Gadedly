@@ -1,0 +1,191 @@
+\hypertarget{system-workflows}{%
+\chapter{System Workflows}\label{system-workflows}}
+
+All flows below describe the \textbf{website} unless marked
+\emph{(app)}. The app follows the same business process on Firestore.
+Differences are noted.
+
+\hypertarget{customer-journey-end-to-end}{%
+\section{Customer journey (end to
+end)}\label{customer-journey-end-to-end}}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth,height=0.88\textheight,keepaspectratio]{diagrams/customer-journey.pdf}\caption{Customer journey}\end{figure}
+
+\hypertarget{checkout-sequence}{%
+\section{Checkout sequence}\label{checkout-sequence}}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{diagrams/checkout-sequence.pdf}\caption{Checkout sequence}\end{figure}
+
+\emph{(app)} \texttt{DbService.\allowbreak{}placeOrder} does the same inside a
+\textbf{Firestore transaction}: it reads each product, checks stock,
+writes one order with \texttt{storeIds{[}{]}}, adds an 8\%
+\texttt{platformFee} to the total, decrements stock and deletes the
+cart documents. It then sends notifications to
+\texttt{user:\allowbreak{}\textless{}uid\textgreater{}} and each
+\texttt{store:\allowbreak{}\textless{}id\textgreater{}}.
+
+\hypertarget{order-lifecycle-state-machine}{%
+\section{Order lifecycle (state
+machine)}\label{order-lifecycle-state-machine}}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth,height=0.88\textheight,keepaspectratio]{diagrams/order-states.pdf}\caption{Order lifecycle}\end{figure}
+
+\textbf{Assign craftsman}
+(\texttt{action:\allowbreak{}\ \textquotesingle{}assign\textquotesingle{}}) is
+allowed for the store or admin while the status is ≤ 1, and can be
+changed until hand-over. Admin may perform any transition.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1208}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2685}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3221}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2886}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Action
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Allowed for
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Server checks (error message)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Notifications
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{advance} 0→1, 1→2 & owner of the order's store, admin & ``The
+store moves this step.'' · ``Assign a craftsman before handing over
+the fabric.'' & customer; at 2 → assigned craftsman \\
+\texttt{advance} 2→6 & assigned craftsman, admin & ``The assigned
+craftsman moves this step.'' · ``This order is already delivered.'' &
+customer; at 6 → store owners \\
+\texttt{assign} & owner, admin; status ≤ 1 & ``The craftsman already
+has the fabric.'' & craftsman, customer \\
+\texttt{cancel} & customer (≤ 1), owner (≤ 1), admin (\textless{} 6) &
+``Orders can only be cancelled before work starts\ldots{}'' ·
+craftsmen can never cancel & the other side(s). Fabric stock is
+restored \\
+\end{longtable}
+
+Every transition appends \texttt{\{status,\allowbreak{}\ at,\allowbreak{}\ by\}} to
+\texttt{order.\allowbreak{}history}. The tracking timeline shows a date for each
+step reached, ``In progress'' for the current step and an estimated
+delivery date (order date + 7 days).
+
+\hypertarget{booking-lifecycle}{%
+\section{Booking lifecycle}\label{booking-lifecycle}}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth,height=0.88\textheight,keepaspectratio]{diagrams/booking-states.pdf}\caption{Booking lifecycle}\end{figure}
+
+\hypertarget{multi-role-order-collaboration}{%
+\section{Multi-role order
+collaboration}\label{multi-role-order-collaboration}}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{diagrams/order-collaboration.pdf}\caption{Multi-role order collaboration}\end{figure}
+
+\hypertarget{business-processes-per-role}{%
+\section{Business processes per
+role}\label{business-processes-per-role}}
+
+\textbf{Store owner} (\texttt{\#/\allowbreak{}biz})
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  The dashboard shows KPIs and a banner when new orders wait for
+  confirmation.
+\item
+  Orders → open an order → \textbf{Confirm} or \textbf{Decline}.
+\item
+  Choose a craftsman (own team listed first) → \textbf{Assign}.
+\item
+  \textbf{Hand over fabric} (enabled only after a craftsman is
+  assigned).
+\item
+  Products: add, edit or remove fabrics. Pick a library photo or
+  upload one; upload is web only.
+\item
+  My Store: edit the public details. Settings: account, password,
+  Excel export, store QR code.
+\end{enumerate}
+
+\textbf{Craftsman}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  My Services: quote requests → accept (optionally with a quote price)
+  or decline → complete after the visit.
+\item
+  Orders: jobs assigned by stores → move each from step 2 to
+  Delivered.
+\item
+  Portfolio: title, motto, skills, price range and turnaround (shown
+  on the public Craftsmen page).
+\end{enumerate}
+
+\textbf{Interior designer}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Consultations → accept or decline → write advice and pick up to 8
+  fabrics → \textbf{Send} → complete.
+\item
+  Portfolio: title, bio, styles, session price.
+\end{enumerate}
+
+\textbf{Admin} (website)
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Overview → spot activity.
+\item
+  Users: change role and link (for example, turn a customer into the
+  owner of Texmar).
+\item
+  Stores/Craftsmen/Designers: verify toggles, edit.
+\item
+  Orders/Bookings: open any item and act on it.
+\item
+  Fabrics: CRUD for any store.
+\item
+  Reviews: delete.
+\item
+  Data \& Excel: export, reset, view the public URL, generate QR
+  codes.
+\end{enumerate}
+
+\hypertarget{data-flow}{%
+\section{Data flow}\label{data-flow}}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{diagrams/data-flow.pdf}\caption{Data flow}\end{figure}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Boot} (\texttt{main.\allowbreak{}js}): splash → \texttt{Store.\allowbreak{}boot()}
+  (\texttt{/\allowbreak{}api/\allowbreak{}bootstrap}, plus \texttt{/\allowbreak{}api/\allowbreak{}me} when a token is
+  stored) → render chrome → route.
+\item
+  \textbf{Catalogue changes} made by business users call
+  \texttt{Store.\allowbreak{}reloadCatalog()}, which re-fetches
+  \texttt{/\allowbreak{}api/\allowbreak{}bootstrap}, so changes appear immediately.
+\item
+  \emph{(app)} All reads are live Firestore \texttt{snapshots()}
+  streams. There is no polling: changes made by one role appear on the
+  other devices in real time.
+\end{itemize}
+
+\hypertarget{share-qr-code-flow}{%
+\section{Share \& QR code flow}\label{share-qr-code-flow}}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{diagrams/qr-sequence.pdf}\caption{Share and QR code flow}\end{figure}
+
+Full details: 06 · QR codes.
