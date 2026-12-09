@@ -517,7 +517,7 @@ body.in-splash #topbar, body.in-splash #footer, body.in-splash #tabbar { display
 
 /* splash background (mockup 1): renovated-sofa photo, warm cream veil, drifting fabric swatches */
 .splash { position: relative; overflow: hidden; isolation: isolate; background: #EFE6D8; }
-.splash::before { content: ""; position: absolute; inset: -4%; z-index: -2; background: url(/assets/brand/hero-sofa.jpg) center 60% / cover no-repeat; animation: splashZoom 18s ease-in-out infinite alternate; }
+.splash::before { content: ""; position: absolute; inset: -4%; z-index: -2; background: url(assets/brand/hero-sofa.jpg) center 60% / cover no-repeat; animation: splashZoom 18s ease-in-out infinite alternate; }
 .splash::after { content: ""; position: absolute; inset: 0; z-index: -1;
   background: radial-gradient(ellipse 60% 48% at 50% 46%, rgba(250,247,242,.94) 0%, rgba(250,247,242,.78) 45%, rgba(250,247,242,.25) 100%),
               linear-gradient(180deg, rgba(30,74,59,.10), rgba(30,74,59,.35)); }

@@ -119,6 +119,13 @@ The Android, iOS and web keys are already in `lib/firebase_options.dart`. To poi
 
 ## 4.7 Deployment
 
+### Website and mobile app on GitHub Pages (free, no time limit, no server)
+`.github/workflows/site.yml` publishes on every push to `main` that touches `web/` or `mobile/`:
+- **Website:** `https://<owner>.github.io/<repo>/`. GitHub Pages cannot run Node, so `web/pages/build.js` packs `server.js` and `lib/` into a service worker that runs in each visitor's browser, with data kept in that browser (see `web/README.md` → *GitHub Pages version*). Every visitor has a separate copy of the demo data. For shared data between users, use one of the server hosts below.
+- **Mobile app, web version:** `https://<owner>.github.io/<repo>/mobile/` (Flutter web build, same Firebase project).
+- **Mobile app, Android:** the `mobile-latest` release has `gadedly.apk`.
+- One-time setup by a repo admin: **Settings → Pages → Build and deployment → Source: GitHub Actions**. Pull requests only build and run the unit tests.
+
 ### Website on Back4app Containers (free, no credit card)
 The repository root contains a `Dockerfile` (Node 22 Alpine, port 8080, health check `/api/health`) and a `.dockerignore`.
 1. Sign up at back4app.com. It asks for no card. Open **Containers** (also called "Web Deployment").

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gadedly — Renew · Reimagine · Relax</title>
+  <meta name="description" content="Egypt's furniture renovation marketplace: fabric stores, craftsmen and delivery in one place.">
+  <meta name="theme-color" content="#0E3B2E">
+  <link rel="icon" href="assets/brand/mark.png">
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0E3B2E; color: #F6F1E7; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; }
+    img { width: 190px; max-width: 60vw; }
+    p { margin: 20px 24px 0; opacity: .85; max-width: 420px; }
+  </style>
+</head>
+<body>
+  <main><img src="assets/brand/gadedly-light.png" alt="Gadedly"><p id="msg">Loading…</p></main>
+  <script>
+    // GitHub Pages loader: installs the service worker that runs the Gadedly server in this browser
+    // (see web/pages/sw-runtime.js), then reloads so the website opens through it.
+    (async () => {
+      const msg = document.getElementById('msg');
+      const say = (t) => { msg.textContent = t; };
+      if (!('serviceWorker' in navigator) || !('indexedDB' in window)) {
+        return say('This browser can’t run the Gadedly website. Please open it in Chrome, Safari, Edge or Firefox, outside private browsing.');
+      }
+      // Avoid reloading forever if something goes wrong
+      const tries = Number(sessionStorage.getItem('gadedly.boot') || 0);
+      if (tries >= 3) { sessionStorage.removeItem('gadedly.boot'); return say('The website could not start. Please reload the page.'); }
+      const reload = () => { sessionStorage.setItem('gadedly.boot', String(tries + 1)); location.reload(); };
+      const sw = navigator.serviceWorker;
+      sw.addEventListener('controllerchange', reload);
+      try {
+        await sw.register('sw.js', { scope: './' });
+        if (sw.controller) return reload();
+        const reg = await sw.ready;
+        if (reg.active) reg.active.postMessage('claim');
+        setTimeout(reload, 5000);
+      } catch (e) {
+        say('The website could not start: ' + e.message);
+      }
+    })();
+  </script>
+</body>
+</html>

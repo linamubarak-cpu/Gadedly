@@ -19,7 +19,7 @@ Router.on('/', () => {
       <p>Renovate, customize and redesign with the best stores, craftsmen and designers in Egypt.</p>
       <a class="btn btn-pill" href="#/stores" style="height:46px;padding:0 24px">Explore Now ${icon('arrow')}</a>
     </div>
-    <div class="hero-art"><div class="photo"><img src="/assets/brand/hero-sofa.jpg" alt="A renovated daybed with patterned velvet cushions"></div>
+    <div class="hero-art"><div class="photo"><img src="assets/brand/hero-sofa.jpg" alt="A renovated daybed with patterned velvet cushions"></div>
       <a class="tag" href="#/fabric/${feat.id}"><img src="${asset(feat.image)}" alt=""><span><small class="muted" style="font-size:11px">Fabric of the week</small><br><b style="font-size:13.5px">${esc(feat.name)}</b><br><span style="font-size:12.5px;color:var(--cognac-600);font-weight:800">${egp(feat.price)}/m</span></span></a></div>
   </div></section>
   <div class="wrap"><div class="features">
@@ -92,7 +92,7 @@ Router.on('/stores', () => {
 /* ───────────── Store catalog (mockup 4) */
 Router.on('/store/:id', ({ id }, q) => {
   const s = Store.store(id); if (!s) return notFound();
-  API.post(`/api/stores/${id}/view`).catch(() => {});
+  API.post(`api/stores/${id}/view`).catch(() => {});
   const fabs = Store.storeFabrics(id);
   const cats = [...new Set(fabs.map((f) => f.category))];
   const main = cats.slice(0, 3); const more = cats.slice(3);
@@ -126,7 +126,7 @@ Router.on('/store/:id', ({ id }, q) => {
         <div>${team.map(Cards.pro).join('')}</div></div>`;
     } else {
       body.innerHTML = '<div class="sk" style="height:120px"></div>';
-      API.get(`/api/reviews?type=store&id=${id}`).then(({ reviews }) => {
+      API.get(`api/reviews?type=store&id=${id}`).then(({ reviews }) => {
         body.innerHTML = `<div class="card card-pad" style="max-width:720px"><div class="row" style="margin-bottom:10px"><b style="font-size:34px">${s.rating.toFixed(1)}</b><div>${rating(s.rating)}<div class="muted" style="font-size:12.5px">${s.reviews} ratings</div></div></div>
           ${reviews.length ? reviews.map((r) => `<div style="padding:12px 0;border-top:1px solid var(--border)"><div class="between"><b>${esc(r.name)}</b>${rating(r.rating)}</div><p style="margin-top:4px">${esc(r.text)}</p><small class="muted">${fmtDate(r.at)} · Verified order</small></div>`).join('') : '<p class="muted">No Gadedly reviews yet — reviews appear here after delivered orders.</p>'}</div>`;
       }).catch((e) => { body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; });
@@ -206,7 +206,7 @@ Router.on('/fabric/:id', ({ id }, q) => {
     $$('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
     if (t === 'desc') tb.innerHTML = `<p style="color:var(--ink-2)">${esc(f.description)}</p><div class="divider"></div><div class="kv"><span>Palette</span><b>${esc(f.palette || '—')}</b></div><div class="kv"><span>Material</span><b>${esc(f.composition || '—')}</b></div><div class="kv"><span>Width</span><b>${f.width} cm</b></div><div class="kv"><span>Durability</span><b>${f.rubs ? f.rubs.toLocaleString() + ' rubs' : '—'}</b></div><div class="kv"><span>Best for</span><b>${esc(f.use)}</b></div>`;
     else if (t === 'store') tb.innerHTML = `<a class="row card card-pad card-hover" href="#/store/${s.id}"><img src="${asset(s.logo)}" alt="" style="width:48px;height:48px;border-radius:12px"><div class="grow"><b>${esc(s.name)}</b><div class="muted" style="font-size:13px">${esc(s.address)} · ${esc(s.hours)}</div></div>${icon('arrow').replace('<svg', '<svg width="18"')}</a>`;
-    else { tb.innerHTML = '<div class="sk" style="height:80px"></div>'; API.get(`/api/reviews?type=store&id=${s.id}`).then(({ reviews }) => { tb.innerHTML = reviews.length ? reviews.slice(0, 5).map((r) => `<div style="padding:10px 0;border-bottom:1px solid var(--border)"><div class="between"><b>${esc(r.name)}</b>${rating(r.rating)}</div><p style="margin-top:2px;font-size:14px">${esc(r.text)}</p></div>`).join('') : `<p class="muted">${esc(s.name)} has ${s.reviews} ratings averaging ${s.rating}★. Gadedly reviews appear after delivered orders.</p>`; }); }
+    else { tb.innerHTML = '<div class="sk" style="height:80px"></div>'; API.get(`api/reviews?type=store&id=${s.id}`).then(({ reviews }) => { tb.innerHTML = reviews.length ? reviews.slice(0, 5).map((r) => `<div style="padding:10px 0;border-bottom:1px solid var(--border)"><div class="between"><b>${esc(r.name)}</b>${rating(r.rating)}</div><p style="margin-top:2px;font-size:14px">${esc(r.text)}</p></div>`).join('') : `<p class="muted">${esc(s.name)} has ${s.reviews} ratings averaging ${s.rating}★. Gadedly reviews appear after delivered orders.</p>`; }); }
   };
   $$('[data-t]').forEach((b) => b.addEventListener('click', () => drawTab(b.dataset.t)));
   drawTab(tab);

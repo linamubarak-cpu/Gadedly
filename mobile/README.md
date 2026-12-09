@@ -71,6 +71,11 @@ users/{uid}         name, email, role, linkedId, favorites[], following[], addre
 users/{uid}/cart/{productId}
 ```
 
+## Try it on your phone (no Flutter needed)
+GitHub Actions builds this app on every push to `main` (see `.github/workflows/site.yml`, which runs the setup steps below automatically):
+- **Web version:** https://linamubarak-cpu.github.io/Gadedly/mobile/
+- **Android APK:** https://github.com/linamubarak-cpu/Gadedly/releases/download/mobile-latest/gadedly.apk
+
 ## Setup — already connected to Firebase project `gadedly-2db3c`
 
 `lib/firebase_options.dart` already has your Android and iOS keys, so you **don't** need `flutterfire configure`.

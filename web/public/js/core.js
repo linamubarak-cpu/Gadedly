@@ -11,7 +11,7 @@ const ago = (iso) => {
   if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + 'm ago';
   if (s < 86400) return Math.floor(s / 3600) + 'h ago'; return Math.floor(s / 86400) + 'd ago';
 };
-const asset = (p) => (p ? (p.startsWith('uploads/') ? '/' + p : '/assets/' + p) : '');
+const asset = (p) => (p ? (p.startsWith('uploads/') ? p : 'assets/' + p) : '');
 const initials = (n) => String(n || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
@@ -106,6 +106,23 @@ const API = {
   setToken(t) { this.token = t; t ? localStorage.setItem('gadedly.token', t) : localStorage.removeItem('gadedly.token'); },
 };
 
+/* ─────────── File downloads (Excel, QR codes): fetched and saved here rather than left to the browser, because in the
+   GitHub Pages build the server runs in a service worker and browsers send <a download> links straight to the network. */
+document.addEventListener('click', async (e) => {
+  const a = e.target.closest && e.target.closest('a[download][href^="api/"]');
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  try {
+    const res = await fetch(a.getAttribute('href'), { headers: API.token ? { Authorization: 'Bearer ' + API.token } : {} });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Download failed (${res.status}).`);
+    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || a.getAttribute('download') || 'gadedly-download';
+    const url = URL.createObjectURL(await res.blob());
+    const link = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  } catch (err) { UI.toast(err.message || 'Download failed.', 'err'); }
+});
+
 /* ─────────── App state */
 const Store = {
   data: null, user: null, favorites: [], cart: [], unread: 0,
@@ -113,14 +130,14 @@ const Store = {
   recent: JSON.parse(localStorage.getItem('gadedly.recent') || '[]'),
   searches: JSON.parse(localStorage.getItem('gadedly.searches') || '[]'),
   async boot() {
-    this.data = await API.get('/api/bootstrap');
+    this.data = await API.get('api/bootstrap');
     if (API.token) { try { await this.refreshMe(); } catch { this.signOutLocal(); } }
   },
   async refreshMe() {
-    const me = await API.get('/api/me');
+    const me = await API.get('api/me');
     this.user = me.user; this.favorites = me.favorites; this.cart = me.cart; this.unread = me.unread;
   },
-  async reloadCatalog() { this.data = await API.get('/api/bootstrap'); },
+  async reloadCatalog() { this.data = await API.get('api/bootstrap'); },
   signOutLocal() { API.setToken(null); this.user = null; this.favorites = []; this.cart = []; this.unread = 0; },
   store: (id) => Store.data.stores.find((s) => s.id === id),
   fabric: (id) => Store.data.fabrics.find((f) => f.id === id),
@@ -143,7 +160,7 @@ const Store = {
   },
   async saveCart(items) {
     const prev = this.cart; this.cart = items; UI.updateBadges();
-    try { const r = await API.put('/api/cart', { items }); this.cart = r.cart; }
+    try { const r = await API.put('api/cart', { items }); this.cart = r.cart; }
     catch (e) { this.cart = prev; UI.updateBadges(); throw e; }
     UI.updateBadges();
   },

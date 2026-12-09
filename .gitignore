@@ -4,6 +4,7 @@ web/data/db.json.*
 web/data/uploads/
 web/tests/screenshots/
 node_modules/
+_site/
 
 # Flutter build output
 mobile/.dart_tool/
