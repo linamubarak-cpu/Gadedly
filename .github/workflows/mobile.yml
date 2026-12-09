@@ -1,0 +1,132 @@
+# Builds the Flutter app in mobile/ and puts it online:
+#   - Web version  -> GitHub Pages  (https://<owner>.github.io/<repo>/), opens in any phone browser
+#   - Android APK  -> GitHub release "mobile-latest" (.../releases/download/mobile-latest/gadedly.apk)
+# Pull requests only build (to check nothing is broken); pushes to main build and publish.
+# One-time setup by a repo admin: Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+name: Mobile app (web + Android)
+
+on:
+  push:
+    branches: [main]
+    paths: ['mobile/**', '.github/workflows/mobile.yml']
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/mobile.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.35.7'
+  # The package name must stay com.company.gadedly to match the Firebase project
+  FLUTTER_CREATE: flutter create . --org com.company --project-name gadedly
+
+jobs:
+  web:
+    name: Build web version
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Add the web platform files
+        run: |
+          $FLUTTER_CREATE --platforms web
+          sed -i 's/"name": "gadedly"/"name": "Gadedly"/; s/"short_name": "gadedly"/"short_name": "Gadedly"/; s/"background_color": "[^"]*"/"background_color": "#1E4A3B"/; s/"theme_color": "[^"]*"/"theme_color": "#1E4A3B"/' web/manifest.json
+          sed -i 's|<title>gadedly</title>|<title>Gadedly</title>|; s|content="gadedly"|content="Gadedly"|' web/index.html
+
+      - run: flutter pub get
+
+      - name: Build
+        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: mobile/build/web
+
+  deploy-web:
+    name: Publish web version on GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+  android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # to publish the "mobile-latest" release
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Add the Android platform files
+        run: |
+          $FLUTTER_CREATE --platforms android
+          cp firebase_config/google-services.json android/app/google-services.json
+          # Firebase Auth needs minSdk 23 or higher
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i -E 's/minSdk = flutter\.minSdkVersion/minSdk = maxOf(23, flutter.minSdkVersion)/' android/app/build.gradle.kts
+          else
+            sed -i -E 's/minSdk(Version)? *=? *flutter\.minSdkVersion/minSdk = Math.max(23, flutter.minSdkVersion)/' android/app/build.gradle
+          fi
+          grep -n "minSdk" android/app/build.gradle*
+          # App name on the home screen, and network access for Firebase and fonts
+          sed -i 's/android:label="gadedly"/android:label="Gadedly"/' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || \
+            sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+
+      - run: flutter pub get
+
+      - name: Build
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk gadedly.apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gadedly-apk
+          path: mobile/gadedly.apk
+
+      - name: Publish the APK as the "mobile-latest" release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete mobile-latest --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create mobile-latest gadedly.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Gadedly mobile app (latest build)" \
+            --notes "Android app built from ${GITHUB_SHA::7}. On your phone: download gadedly.apk, open it and allow installing from this source. The app is signed with a test key, so Android may warn before installing."

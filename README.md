@@ -12,3 +12,10 @@ Furniture renovation marketplace for Egypt: fabric houses (Raytex, Texmar, Shatt
 
 Both apps share the same brand, design tokens (forest green, cognac, cream; Fraunces + Manrope), stores, staff, fabrics and furniture.
 Payments are simulated everywhere and labelled as such.
+
+## Mobile app online
+Every push to `main` that changes `mobile/` rebuilds the Flutter app on GitHub Actions (`.github/workflows/mobile.yml`):
+- **Open in a phone browser:** https://linamubarak-cpu.github.io/Gadedly/ (use the browser's *Add to Home Screen* to keep it like an app)
+- **Android APK:** https://github.com/linamubarak-cpu/Gadedly/releases/download/mobile-latest/gadedly.apk (signed with a test key, so Android warns before installing)
+
+One-time setup by a repo admin: **Settings → Pages → Build and deployment → Source: GitHub Actions**, then re-run the workflow from the **Actions** tab.
