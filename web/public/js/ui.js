@@ -119,7 +119,7 @@ UI.renderChrome = () => {
   const biz = Store.isBiz();
   const links = biz ? [['#/biz', 'Dashboard'], ['#/', 'Marketplace']] : [['#/', 'Home'], ['#/stores', 'Stores'], ['#/craftsmen', 'Craftsmen'], ['#/designers', 'Designers'], ['#/assistant', 'Assistant']];
   $('#topbar').innerHTML = `<div class="wrap nav">
-    <a class="brand" href="${biz ? '#/biz' : '#/'}" aria-label="Gadedly home"><img src="/assets/brand/gadedly.png" alt="Gadedly"></a>
+    <a class="brand" href="${biz ? '#/biz' : '#/'}" aria-label="Gadedly home"><img src="assets/brand/gadedly.png" alt="Gadedly"></a>
     <nav class="nav-links" aria-label="Main">${links.map(([h, l]) => `<a href="${h}" data-nav="${h}">${l}</a>`).join('')}</nav>
     <div class="nav-actions">
       <div style="position:relative"><button class="icon-btn" data-act="search" aria-label="Search">${icon('search')}</button></div>
@@ -132,7 +132,7 @@ UI.renderChrome = () => {
   const tabs = [['#/', 'home', 'Home'], ['#/stores', 'store', 'Stores'], ['#/assistant', 'bot', 'Assistant'], ['#/orders', 'receipt', 'Orders'], [u ? '#/profile' : '#/login', 'user', u ? 'Profile' : 'Sign in']];
   $('#tabbar').innerHTML = biz ? '' : tabs.map(([h, ic, l]) => `<a href="${h}" data-nav="${h}">${icon(ic)}<span>${l}</span></a>`).join('');
   $('#footer').innerHTML = `<div class="wrap"><div class="foot-grid">
-    <div><img src="/assets/brand/gadedly.png" alt="Gadedly" style="height:40px;margin-bottom:12px"><p style="max-width:300px">Renovate, customise and redesign with the best fabric stores, craftsmen and designers in Egypt.</p></div>
+    <div><img src="assets/brand/gadedly.png" alt="Gadedly" style="height:40px;margin-bottom:12px"><p style="max-width:300px">Renovate, customise and redesign with the best fabric stores, craftsmen and designers in Egypt.</p></div>
     <div><h4>Explore</h4><a href="#/stores">Fabric stores</a><a href="#/craftsmen">Craftsmen</a><a href="#/designers">Interior designers</a><a href="#/assistant">Renovation assistant</a><a href="#/" data-act="qr" data-path="/">Share Gadedly · QR code</a></div>
     <div><h4>Account</h4><a href="#/orders">My orders</a><a href="#/favorites">Saved fabrics</a><a href="#/cart">Cart</a><a href="#/profile">Profile</a></div>
     <div><h4>For business</h4><a href="#/login">Store owner login</a><a href="#/login">Craftsman login</a><a href="#/login">Designer login</a><a href="#/login">Admin</a></div>

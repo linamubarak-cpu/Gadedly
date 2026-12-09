@@ -39,7 +39,7 @@ QR codes always use the site's public address. Set it in production:
 ```bash
 PUBLIC_URL=https://your-domain.com node server.js
 ```
-(On Render, `RENDER_EXTERNAL_URL` is used automatically.) Details: `../docs/06-QR-CODES.md`.
+(On Render, `RENDER_EXTERNAL_URL` is used automatically. On GitHub Pages it is the Pages address, with nothing to set.) Details: `../docs/06-QR-CODES.md`.
 
 ## Environment variables
 | Variable | Default | Purpose |
@@ -47,9 +47,20 @@ PUBLIC_URL=https://your-domain.com node server.js
 | `PORT` | 3000 | HTTP port |
 | `PUBLIC_URL` | — | Public address used in share links and QR codes |
 | `GADEDLY_DATA_DIR` | `data/` | Where `db.json` and uploads live |
+| `GADEDLY_PBKDF2_ROUNDS` | 120000 | Password-hashing rounds (the GitHub Pages build uses 2000) |
 
 ## Tests
-`npm test` (unit, Node 22+) · `npm run test:api` · `npm run test:e2e` · `npm run test:e2e-qr` — the last three need the server running on a fresh database (see `../docs/04-TECHNICAL-GUIDE.md` § 4.5).
+`npm test` (unit, Node 22+) · `npm run test:api` · `npm run test:e2e` · `npm run test:e2e-qr` — these three need the server running on a fresh database (see `../docs/04-TECHNICAL-GUIDE.md` § 4.5) · `npm run test:e2e-pages` builds and tests the GitHub Pages version on its own.
+
+## GitHub Pages version
+The repository publishes this website on GitHub Pages (free, no time limit): https://linamubarak-cpu.github.io/Gadedly/ — see `.github/workflows/site.yml`.
+GitHub Pages only serves files, so `npm run build:pages` (`pages/build.js`) packs **this same `server.js` and `lib/`** into a service worker (`sw.js`) that runs in the visitor's browser:
+- `index.html` is a small loader. On the first visit it installs `sw.js`, then reloads; from then on the site address opens `app.html` (this folder's `public/index.html`).
+- `sw.js` answers every `api/…` and `uploads/…` request with the server's own request handler. `pages/shims.js` stands in for the Node modules it uses (`fs`, `crypto`, `zlib`, `path`, `http`, `Buffer`); `pages/sw-runtime.js` is the glue.
+- The database and uploaded photos are kept in the browser (IndexedDB). **Each visitor has their own copy of the demo data**: what one person does is not seen by others. To walk an order through every role, sign out and sign in as the next demo account in the same browser.
+- Share links and QR codes use the Pages address automatically, so they are ready to print.
+- To start over in a browser: Admin → Data & Excel → Reset, or clear the site's data in the browser settings.
+- The frontend uses relative URLs (`api/…`, `assets/…`) so it works both at `/` (Node) and under `/Gadedly/` (Pages). Keep new URLs relative.
 
 ## Order flow
 Order placed → **store** confirms → store assigns a craftsman and hands over the fabric → **craftsman** moves it through Started work, In progress, Ready for delivery, Delivered → customer reviews the store and craftsman. Customers can cancel until the fabric is handed over.
@@ -67,6 +78,7 @@ server.js          HTTP server + REST API
 lib/db.js          JSON database (atomic writes, demo seeding)
 lib/xlsx.js        dependency-free Excel writer
 lib/qr.js          dependency-free QR code generator (PNG + SVG)
+pages/             GitHub Pages build: build.js, shims.js, sw-runtime.js, boot.html
 public/js/core.js     API client, state, router, forms
 public/js/ui.js       cards, chrome, furniture renderer, charts
 public/js/pages.js    public pages (home, stores, catalogue, fabric, craftsmen, designers)

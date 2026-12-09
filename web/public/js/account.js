@@ -10,7 +10,7 @@ const DEMO = [
   ['shield', 'Administrator', 'admin@gadedly.com', 'admin1234'],
 ];
 function authPage(title, sub, form, foot) {
-  page(`<div class="auth"><aside class="auth-art"><img class="photo" src="/assets/brand/hero-sofa.jpg" alt=""><img class="logo" src="/assets/brand/gadedly.png" alt="Gadedly">
+  page(`<div class="auth"><aside class="auth-art"><img class="photo" src="assets/brand/hero-sofa.jpg" alt=""><img class="logo" src="assets/brand/gadedly.png" alt="Gadedly">
     <p style="margin-top:14px;font-size:16px;color:var(--ink-2)">Renovate · Customize · Redesign</p></aside>
     <div class="auth-form"><div class="box" data-reveal><h1 style="font-size:28px;font-weight:800">${title}</h1><p class="muted" style="margin:4px 0 22px">${sub}</p>${form}${foot}</div></div></div>`);
 }
@@ -28,7 +28,7 @@ Router.on('/login', (_, q) => {
     const btn = $('button[type=submit]', form);
     await Form.submit(btn, async () => {
       try {
-        const r = await API.post('/api/auth/login', { email, password }); API.setToken(r.token); await Store.refreshMe(); UI.renderChrome();
+        const r = await API.post('api/auth/login', { email, password }); API.setToken(r.token); await Store.refreshMe(); UI.renderChrome();
         UI.toast(`Welcome back, ${r.user.name.split(' ')[0]}`); Router.go(q.get('next') || homeFor(r.user));
       } catch (err) { Form.setError(form, 'password', err.message); }
     });
@@ -59,7 +59,7 @@ Router.on('/register', (_, q) => {
     if (!v) return;
     await Form.submit($('button[type=submit]', form), async () => {
       try {
-        const r = await API.post('/api/auth/register', { name: v.name, email: v.email, password: v.password });
+        const r = await API.post('api/auth/register', { name: v.name, email: v.email, password: v.password });
         API.setToken(r.token); await Store.refreshMe(); UI.renderChrome(); UI.toast(`Welcome to Gadedly, ${r.user.name.split(' ')[0]}!`); Router.go(q.get('next') || '#/');
       } catch (err) { Form.setError(form, err.status === 409 ? 'email' : 'password', err.message); }
     });
@@ -208,7 +208,7 @@ Router.on('/cart', () => {
     const address = usingNew ? v.address : addresses[+pick()];
     await Form.submit($('button[type=submit]', form), async () => {
       try {
-        const r = await API.post('/api/orders', { address, phone: v.phone, notes: v.notes, method: v.method, card: v.card, saveAddress: usingNew && !!form.saveAddress?.checked });
+        const r = await API.post('api/orders', { address, phone: v.phone, notes: v.notes, method: v.method, card: v.card, saveAddress: usingNew && !!form.saveAddress?.checked });
         await Store.refreshMe(); UI.updateBadges();
         page(`<section class="wrap page-pad" style="max-width:640px;text-align:center"><div class="way" style="margin-bottom:22px">${truckSVG()}<div class="road"></div></div>
           <h1 class="page-title">Thank you, ${esc(Store.user.name.split(' ')[0])}!</h1><p class="muted" style="margin:6px 0 22px">${r.orders.length > 1 ? `Your cart was split into ${r.orders.length} orders, one per store.` : 'Your order is with the store.'} You’ll get a notification at every step.</p>
@@ -224,7 +224,7 @@ const truckSVG = () => `<svg class="truck" viewBox="0 0 160 90" aria-hidden="tru
 /* ───────────── Orders & tracking (mockup 10) */
 Router.on('/orders', async () => {
   page(`<section class="wrap page-pad" style="max-width:900px">${head('My Orders')}<div id="ol">${'<div class="sk" style="height:84px;margin-bottom:10px"></div>'.repeat(3)}</div></section>`);
-  const { orders } = await API.get('/api/orders');
+  const { orders } = await API.get('api/orders');
   const mine = orders.filter((o) => o.userId === Store.user.id);
   $('#ol').innerHTML = mine.length ? `<div style="display:grid;gap:10px">${mine.map((o) => Cards.orderRow(o, '#/order/' + o.id)).join('')}</div>`
     : UI.empty('receipt', 'No orders yet', 'When you place an order it shows up here with live tracking.', '<a class="btn" href="#/stores">Start shopping</a>');
@@ -254,7 +254,7 @@ function bindThread(formId, url) {
 }
 Router.on('/order/:id', async ({ id }) => {
   page(`<section class="wrap page-pad"><div class="sk" style="height:360px"></div></section>`);
-  const { order: o, reviews } = await API.get('/api/orders/' + encodeURIComponent(id));
+  const { order: o, reviews } = await API.get('api/orders/' + encodeURIComponent(id));
   const s = Store.store(o.storeId); const last = Store.data.steps.length - 1; const cancelled = o.status === 'cancelled';
   const crafts = o.craftsmanId ? Store.personById(o.craftsmanId) : null;
   const waiting = cancelled || o.status === last ? '' : o.status <= 1 ? `Waiting for ${s.name} to ${o.status === 0 ? 'confirm your order' : 'hand the fabric to the craftsman'}` : `${o.craftsmanName} is working on it · next: ${Store.data.steps[o.status + 1]}`;
@@ -275,16 +275,16 @@ Router.on('/order/:id', async ({ id }) => {
         <div class="kv"><span>Subtotal</span><b>${egp(o.subtotal)}</b></div><div class="kv"><span>Delivery Fee</span><b>${egp(o.delivery)}</b></div><div class="kv total"><span>Total</span><b>${egp(o.total)}</b></div>
         <p class="muted" style="font-size:12.5px;margin-top:8px">${o.payment.method === 'card' ? `Card •••• ${esc(o.payment.last4 || '')} (simulated)` : 'Cash on delivery'} · ${esc(o.address)}</p></div>
       ${!cancelled && o.status <= 1 ? `<button class="btn btn-ghost btn-block" style="margin-top:12px;color:var(--err)" data-act="cancel-order" data-id="${o.id}">Cancel order</button>` : ''}
-      ${o.status === last && !o.reviewed ? `<button class="btn btn-block" style="margin-top:12px" data-act="review" data-url="/api/orders/${o.id}/review" data-name="${esc(s.name)}">${icon('star')}Rate your experience</button>` : ''}
+      ${o.status === last && !o.reviewed ? `<button class="btn btn-block" style="margin-top:12px" data-act="review" data-url="api/orders/${o.id}/review" data-name="${esc(s.name)}">${icon('star')}Rate your experience</button>` : ''}
       ${reviews.length ? `<div class="card card-pad" style="margin-top:12px"><b>Your review</b><div>${rating(reviews[0].rating)}</div><p style="font-size:14px;margin-top:4px">${esc(reviews[0].text)}</p></div>` : ''}
     </div></div></section>`);
-  bindThread('o-msg', `/api/orders/${o.id}/messages`);
+  bindThread('o-msg', `api/orders/${o.id}/messages`);
 }, { auth: true });
 
 /* ───────────── Customer booking detail */
 Router.on('/booking/:id', async ({ id }) => {
   page(`<section class="wrap page-pad"><div class="sk" style="height:300px"></div></section>`);
-  const { booking: b } = await API.get('/api/bookings/' + id);
+  const { booking: b } = await API.get('api/bookings/' + id);
   const recs = b.recommendations.map((x) => Store.fabric(x)).filter(Boolean);
   const pro = b.kind === 'designer' ? Store.designer(b.providerId) : Store.personById(b.providerId);
   page(`<section class="wrap page-pad" style="max-width:860px"><a class="back" href="#/profile/bookings">${icon('back')} My bookings</a>
@@ -293,10 +293,10 @@ Router.on('/booking/:id', async ({ id }) => {
       <div class="row" style="margin-bottom:10px">${b.kind === 'designer' ? mono(b.providerName, pro?.color || '#1E4A3B', 48) : `<img src="${asset(pro?.photo)}" alt="" style="width:48px;height:48px;border-radius:12px;object-fit:cover">`}<div><b>${esc(b.providerName)}</b><div class="muted" style="font-size:13px">${esc(pro?.title || pro?.role || '')}</div></div></div>
       <div class="kv"><span>When</span><b>${esc(b.date)}, ${esc(b.slot)}</b></div><div class="kv"><span>${b.kind === 'designer' ? 'Session fee' : 'Quote from'}</span><b>${egp(b.price)}</b></div>${b.note ? `<div class="kv"><span>Your note</span><b>${esc(b.note)}</b></div>` : ''}
       ${['Requested', 'Accepted'].includes(b.status) ? `<button class="btn btn-ghost btn-block" style="margin-top:12px;color:var(--err)" data-act="booking-cancel" data-id="${b.id}">Cancel booking</button>` : ''}
-      ${b.status === 'Completed' && !b.reviewed ? `<button class="btn btn-block" style="margin-top:12px" data-act="review" data-url="/api/bookings/${b.id}/review" data-name="${esc(b.providerName)}">${icon('star')}Rate ${esc(b.providerName.split(' ')[0])}</button>` : ''}</div>
+      ${b.status === 'Completed' && !b.reviewed ? `<button class="btn btn-block" style="margin-top:12px" data-act="review" data-url="api/bookings/${b.id}/review" data-name="${esc(b.providerName)}">${icon('star')}Rate ${esc(b.providerName.split(' ')[0])}</button>` : ''}</div>
     <div>${b.response || recs.length ? `<div class="card card-pad tint-blue" style="margin-bottom:16px"><b>Recommendations</b><p style="margin:6px 0 10px;font-size:14px">${esc(b.response)}</p><div class="grid g3">${recs.map((f, i) => Cards.tile(f, i)).join('')}</div></div>` : ''}
       <div class="card card-pad"><h3 style="font-size:15.5px;margin-bottom:10px">Messages</h3>${threadHTML(b.messages, 'customer', 'b-msg', `Send ${esc(b.providerName)} details or measurements.`)}</div></div></div></section>`);
-  bindThread('b-msg', `/api/bookings/${b.id}/messages`);
+  bindThread('b-msg', `api/bookings/${b.id}/messages`);
   UI.observe();
 }, { auth: true });
 
@@ -319,13 +319,13 @@ Router.on('/profile', () => {
     <div class="foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn" type="submit">Save</button></div></form>`, {
     onMount: (ov, close) => $('#pf', ov).addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target; const v = Form.validate(f, { name: (x) => [V.min(2, 'Please enter your name.')(x)], phone: (x) => [V.phone(x)] }); if (!v) return;
-      await Form.submit($('button[type=submit]', f), async () => { try { const r = await API.put('/api/me', v); Store.user = r.user; UI.renderChrome(); close(); UI.toast('Profile saved'); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
+      await Form.submit($('button[type=submit]', f), async () => { try { const r = await API.put('api/me', v); Store.user = r.user; UI.renderChrome(); close(); UI.toast('Profile saved'); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
     }),
   }));
 }, { auth: true });
 Router.on('/profile/bookings', async () => {
   profileShell('bookings', `<h2 style="font-size:20px;font-weight:800;margin-bottom:14px">My Bookings</h2><div id="bl"><div class="sk" style="height:80px"></div></div>`);
-  const { bookings } = await API.get('/api/bookings');
+  const { bookings } = await API.get('api/bookings');
   $('#bl').innerHTML = bookings.length ? bookings.map((b) => `<a class="card card-hover order-row" href="#/booking/${b.id}" style="margin-bottom:10px"><span class="bot-ic" style="width:52px;height:52px;border-radius:12px;background:${b.kind === 'designer' ? 'var(--tint-blue)' : 'var(--tint-rose)'}">${icon(b.kind === 'designer' ? 'palette' : 'sofa')}</span>
     <div class="grow"><b>${esc(b.providerName)}</b><div class="muted" style="font-size:12.5px">${b.kind === 'designer' ? 'Consultation' : 'Quote request'} · ${esc(b.date)}, ${esc(b.slot)}</div>${b.note ? `<div class="ellipsis" style="font-size:12.5px">${esc(b.note)}</div>` : ''}</div><div class="end">${bookingChip(b.status)}<b>${egp(b.price)}</b></div></a>`).join('')
     : UI.empty('calendar', 'No bookings yet', 'Request a quote from a craftsman or book a designer consultation.', '<a class="btn" href="#/craftsmen">Find a craftsman</a>');
@@ -335,15 +335,15 @@ Router.on('/profile/addresses', () => {
   profileShell('addresses', `<div class="between" style="margin-bottom:14px"><h2 style="font-size:20px;font-weight:800">Addresses</h2></div>
     ${(u.addresses || []).map((a, i) => `<div class="card card-pad row" style="margin-bottom:10px">${icon('pin').replace('<svg', '<svg width="20" height="20" style="color:var(--green)"')}<span class="grow">${esc(a)}</span><button class="icon-btn" data-del-addr="${i}" aria-label="Delete address">${icon('trash')}</button></div>`).join('') || '<p class="muted" style="margin-bottom:12px">No saved addresses yet.</p>'}
     <form class="card card-pad" id="af" novalidate>${field('address', 'Add a new address', { placeholder: 'Building, street, area, city' })}<button class="btn btn-sm">Save address</button></form>`);
-  $('#af').addEventListener('submit', async (e) => { e.preventDefault(); const v = Form.validate(e.target, { address: (x) => [V.min(8, 'Please enter the full address.')(x)] }); if (!v) return; try { const r = await API.post('/api/me/addresses', v); Store.user = r.user; UI.toast('Address saved'); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
-  $$('[data-del-addr]').forEach((b) => b.addEventListener('click', async () => { const r = await API.del('/api/me/addresses/' + b.dataset.delAddr); Store.user = r.user; Router.render(); }));
+  $('#af').addEventListener('submit', async (e) => { e.preventDefault(); const v = Form.validate(e.target, { address: (x) => [V.min(8, 'Please enter the full address.')(x)] }); if (!v) return; try { const r = await API.post('api/me/addresses', v); Store.user = r.user; UI.toast('Address saved'); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
+  $$('[data-del-addr]').forEach((b) => b.addEventListener('click', async () => { const r = await API.del('api/me/addresses/' + b.dataset.delAddr); Store.user = r.user; Router.render(); }));
 }, { auth: true });
 Router.on('/profile/security', () => {
   profileShell('security', `<form class="card card-pad" id="pw" novalidate style="max-width:520px"><h2 style="font-size:18px;font-weight:800;margin-bottom:14px">Change password</h2>
     ${field('current', 'Current password', { type: 'password', attrs: 'autocomplete="current-password"' })}${field('next', 'New password', { type: 'password', hint: '8+ characters with letters and numbers.', attrs: 'autocomplete="new-password"' })}<button class="btn">Update password</button></form>`);
   $('#pw').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target; const v = Form.validate(f, { current: (x) => [V.req('Enter your current password.')(x)], next: (x) => [[x.length >= 8 && /[A-Za-z]/.test(x) && /\d/.test(x), '8+ characters with letters and numbers.']] }); if (!v) return;
-    await Form.submit($('button', f), async () => { try { await API.post('/api/me/password', v); f.reset(); UI.toast('Password updated'); } catch (err) { Form.setError(f, 'current', err.message); } });
+    await Form.submit($('button', f), async () => { try { await API.post('api/me/password', v); f.reset(); UI.toast('Password updated'); } catch (err) { Form.setError(f, 'current', err.message); } });
   });
 }, { auth: true });
 
@@ -361,11 +361,11 @@ Router.on('/notifications', async () => {
   const biz = Store.isBiz();
   const content = `<div class="between" style="margin-bottom:12px"><h2 style="font-size:20px;font-weight:800">${icon('bell').replace('<svg', '<svg width="20" height="20" style="vertical-align:-3px"')} Notifications</h2><button class="btn btn-ghost btn-sm" id="read-all">${icon('check')}Mark all read</button></div><div class="card" style="padding:6px" id="nl"><div class="sk" style="height:60px;margin:8px"></div></div>`;
   if (biz) bizShell('notifications', 'Notifications', '', content); else profileShell('notifications', content);
-  const { notifications } = await API.get('/api/notifications');
+  const { notifications } = await API.get('api/notifications');
   $('#nl').innerHTML = notifications.length ? notifications.map((n) => { const [ic, bg, fg] = noteIcon(n.title); return `<a class="note ${n.read ? '' : 'unread'}" href="${esc(n.link || '#/')}" data-note="${n.id}"><span class="ic" style="background:${bg};color:${fg}">${icon(ic)}</span><div class="grow"><b>${esc(n.title)}</b><div style="font-size:13px;color:var(--ink-2)">${esc(n.body)}</div><small>${ago(n.at)}</small></div></a>`; }).join('')
     : UI.empty('bell', 'All quiet', 'Order updates, requests and messages will show up here.');
-  $('#nl').addEventListener('click', (e) => { const a = e.target.closest('[data-note]'); if (a && a.classList.contains('unread')) { API.post('/api/notifications/read', { id: a.dataset.note }).then(() => { Store.unread = Math.max(0, Store.unread - 1); UI.updateBadges(); }); } });
-  $('#read-all').addEventListener('click', async () => { await API.post('/api/notifications/read'); Store.unread = 0; UI.updateBadges(); $$('.note.unread').forEach((n) => n.classList.remove('unread')); UI.toast('All caught up'); });
+  $('#nl').addEventListener('click', (e) => { const a = e.target.closest('[data-note]'); if (a && a.classList.contains('unread')) { API.post('api/notifications/read', { id: a.dataset.note }).then(() => { Store.unread = Math.max(0, Store.unread - 1); UI.updateBadges(); }); } });
+  $('#read-all').addEventListener('click', async () => { await API.post('api/notifications/read'); Store.unread = 0; UI.updateBadges(); $$('.note.unread').forEach((n) => n.classList.remove('unread')); UI.toast('All caught up'); });
 }, { auth: true });
 
 /* ───────────── Global actions */
@@ -383,8 +383,8 @@ function shareTargets(current) {
 async function openQR(path) {
   const here = PUBLIC_PAGES.test(location.hash || '#/') ? '/' + (location.hash || '#/') : '/';
   let current = path || here; let base = { url: location.origin + '/', configured: false };
-  try { base = await API.get('/api/app-url'); } catch { /* fall back to the browser's address */ }
-  const qrSrc = (p, fmt, dl) => `/api/qr?path=${encodeURIComponent(p)}&format=${fmt}${dl ? '&download=1' : ''}`;
+  try { base = await API.get('api/app-url'); } catch { /* fall back to the browser's address */ }
+  const qrSrc = (p, fmt, dl) => `api/qr?path=${encodeURIComponent(p)}&format=${fmt}${dl ? '&download=1' : ''}`;
   const full = (p) => base.url.replace(/\/$/, '') + (p === '/' ? '/' : p);
   const local = /\/\/(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(base.url);
   UI.modal(`<h2>${icon('qr').replace('<svg', '<svg width="22" height="22" style="vertical-align:-4px;margin-right:6px"')}Share & QR code</h2>
@@ -429,7 +429,7 @@ const Actions = {
     if (!Store.user) return Router.go('#/login?next=' + encodeURIComponent(location.hash));
     if (Store.isBiz()) return UI.toast('Saving fabrics is for customer accounts.', 'err');
     try {
-      const r = await API.post('/api/favorites/' + el.dataset.id); Store.favorites = r.favorites;
+      const r = await API.post('api/favorites/' + el.dataset.id); Store.favorites = r.favorites;
       $$(`[data-act="fav"][data-id="${el.dataset.id}"]`).forEach((b) => { b.classList.toggle('on', r.saved); b.setAttribute('aria-pressed', r.saved); if (r.saved) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } });
       UI.updateBadges(); UI.toast(r.saved ? 'Saved to your fabrics' : 'Removed from saved', 'ok', r.saved ? { href: '#/favorites', label: 'View' } : null);
     } catch (e) { UI.toast(e.message, 'err'); }
@@ -451,7 +451,7 @@ const Actions = {
   },
   search(el) { UI.openSearch(el); },
   async logout() {
-    try { await API.post('/api/auth/logout'); } catch { /* local sign-out is enough */ }
+    try { await API.post('api/auth/logout'); } catch { /* local sign-out is enough */ }
     Store.signOutLocal(); UI.renderChrome(); UI.toast('Signed out'); Router.go('#/');
   },
   'pw-toggle'(el) { const i = el.previousElementSibling; const show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.innerHTML = icon(show ? 'eyeoff' : 'eye'); },
@@ -495,7 +495,7 @@ const Actions = {
         $('#bk', ov).addEventListener('submit', async (e) => {
           e.preventDefault(); if (!slot) return UI.toast('Please choose a time.', 'err');
           await Form.submit($('button[type=submit]', e.target), async () => {
-            try { const r = await API.post('/api/bookings', { kind, providerId: pro.id, date: day, slot, note: e.target.note.value }); close(); UI.toast(`${kind === 'designer' ? 'Consultation' : 'Quote'} requested — ${pro.name.split(' ')[0]} has been notified`, 'ok', { href: '#/booking/' + r.booking.id, label: 'View' }); }
+            try { const r = await API.post('api/bookings', { kind, providerId: pro.id, date: day, slot, note: e.target.note.value }); close(); UI.toast(`${kind === 'designer' ? 'Consultation' : 'Quote'} requested — ${pro.name.split(' ')[0]} has been notified`, 'ok', { href: '#/booking/' + r.booking.id, label: 'View' }); }
             catch (err) { UI.toast(err.message, 'err'); }
           });
         });
@@ -504,11 +504,11 @@ const Actions = {
   },
   async 'cancel-order'(el) {
     if (!(await UI.confirm('Cancel this order?', 'Fabric is returned to stock and the store is notified. This cannot be undone.', { confirm: 'Cancel order', danger: true }))) return;
-    try { await API.patch('/api/orders/' + el.dataset.id, { action: 'cancel' }); UI.toast('Order cancelled'); Router.render(); } catch (e) { UI.toast(e.message, 'err'); }
+    try { await API.patch('api/orders/' + el.dataset.id, { action: 'cancel' }); UI.toast('Order cancelled'); Router.render(); } catch (e) { UI.toast(e.message, 'err'); }
   },
   async 'booking-cancel'(el) {
     if (!(await UI.confirm('Cancel this booking?', 'The professional will be notified.', { confirm: 'Cancel booking', danger: true }))) return;
-    try { await API.patch('/api/bookings/' + el.dataset.id, { action: 'cancel' }); UI.toast('Booking cancelled'); Router.render(); } catch (e) { UI.toast(e.message, 'err'); }
+    try { await API.patch('api/bookings/' + el.dataset.id, { action: 'cancel' }); UI.toast('Booking cancelled'); Router.render(); } catch (e) { UI.toast(e.message, 'err'); }
   },
   review(el) {
     let stars = 5;

@@ -8,8 +8,11 @@ const DATA_DIR = process.env.GADEDLY_DATA_DIR || path.join(__dirname, '..', 'dat
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const SEED_FILE = path.join(__dirname, '..', 'data', 'seed.json');
 
+// The GitHub Pages build runs this code in the visitor's browser, where it sets fewer rounds (see web/pages/).
+const PBKDF2_ROUNDS = Number(process.env.GADEDLY_PBKDF2_ROUNDS) || 120000;
+
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
-  const hash = crypto.pbkdf2Sync(password, salt, 120000, 32, 'sha256').toString('hex');
+  const hash = crypto.pbkdf2Sync(password, salt, PBKDF2_ROUNDS, 32, 'sha256').toString('hex');
   return { salt, hash };
 }
 function verifyPassword(password, user) {

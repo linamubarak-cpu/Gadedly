@@ -13,9 +13,15 @@ Furniture renovation marketplace for Egypt: fabric houses (Raytex, Texmar, Shatt
 Both apps share the same brand, design tokens (forest green, cognac, cream; Fraunces + Manrope), stores, staff, fabrics and furniture.
 Payments are simulated everywhere and labelled as such.
 
-## Mobile app online
-Every push to `main` that changes `mobile/` rebuilds the Flutter app on GitHub Actions (`.github/workflows/mobile.yml`):
-- **Open in a phone browser:** https://linamubarak-cpu.github.io/Gadedly/ (use the browser's *Add to Home Screen* to keep it like an app)
-- **Android APK:** https://github.com/linamubarak-cpu/Gadedly/releases/download/mobile-latest/gadedly.apk (signed with a test key, so Android warns before installing)
+## Online (GitHub Pages, free, no time limit)
+Every push to `main` that changes `web/` or `mobile/` republishes both apps (`.github/workflows/site.yml`):
 
-One-time setup by a repo admin: **Settings → Pages → Build and deployment → Source: GitHub Actions**, then re-run the workflow from the **Actions** tab.
+| What | Address |
+|---|---|
+| **Website** | https://linamubarak-cpu.github.io/Gadedly/ |
+| **Mobile app** (web version, opens in any phone browser) | https://linamubarak-cpu.github.io/Gadedly/mobile/ |
+| **Mobile app for Android** (APK, signed with a test key, so Android warns before installing) | https://github.com/linamubarak-cpu/Gadedly/releases/download/mobile-latest/gadedly.apk |
+
+On GitHub Pages the website's server runs inside each visitor's browser, so every visitor gets their own copy of the demo data (kept between visits). Share links and QR codes point at the live address, ready to print. Details: `web/README.md` → *GitHub Pages version*.
+
+One-time setup by a repo admin: **Settings → Pages → Build and deployment → Source: GitHub Actions**, then run the workflow from the **Actions** tab.

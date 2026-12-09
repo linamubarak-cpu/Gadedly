@@ -77,7 +77,7 @@ async function bizRoute(section) {
 const OwnerPages = {
   async home() {
     const u = Store.user; const s = Store.store(u.storeId);
-    const { orders } = await API.get('/api/orders');
+    const { orders } = await API.get('api/orders');
     const mine = orders.filter((o) => o.storeId === u.storeId);
     const pending = mine.filter((o) => o.status === 0);
     const month = mine.filter((o) => live(o) && Date.now() - new Date(o.createdAt) < 30 * 864e5);
@@ -104,12 +104,12 @@ const OwnerPages = {
     bizShell('products', 'Products', 'Fabrics customers can buy by the meter.', productsTable(Store.storeFabrics(s.id)), `<button class="btn btn-sm" data-act="fabric-form">${icon('plus')}Add product</button>`);
   },
   async orders() {
-    const { orders } = await API.get('/api/orders'); const mine = orders.filter((o) => o.storeId === Store.user.storeId);
+    const { orders } = await API.get('api/orders'); const mine = orders.filter((o) => o.storeId === Store.user.storeId);
     ordersPage('orders', mine, {});
   },
   async analytics() {
     const s = Store.store(Store.user.storeId);
-    const { orders } = await API.get('/api/orders'); const mine = orders.filter((o) => o.storeId === s.id); const ok = mine.filter(live);
+    const { orders } = await API.get('api/orders'); const mine = orders.filter((o) => o.storeId === s.id); const ok = mine.filter(live);
     const rev = ok.reduce((a, o) => a + o.subtotal, 0); const meters = ok.flatMap((o) => o.items).filter((i) => i.kind === 'fabric').reduce((a, i) => a + i.meters, 0);
     const byStatus = Store.data.steps.map((l, i) => [l, mine.filter((o) => o.status === i).length]).concat([['Cancelled', mine.length - ok.length]]);
     const max = Math.max(1, ...byStatus.map((x) => x[1]));
@@ -120,7 +120,7 @@ const OwnerPages = {
       <div class="panel" style="margin-top:16px" data-reveal><h3>Best sellers</h3>${topFabrics(mine, 10)}</div>`);
   },
   async reviews() {
-    const s = Store.store(Store.user.storeId); const { reviews } = await API.get(`/api/reviews?type=store&id=${s.id}`);
+    const s = Store.store(Store.user.storeId); const { reviews } = await API.get(`api/reviews?type=store&id=${s.id}`);
     bizShell('reviews', 'Reviews', `${s.rating.toFixed(1)}★ average · ${s.reviews} ratings`, `<div class="panel">${reviewsList(reviews, 'No reviews yet. Customers can review after delivery.')}</div>`);
   },
 };
@@ -148,7 +148,7 @@ function bindStoreForm(s, after) {
     const v = Form.validate(f, { tagline: (x) => [V.min(3, 'Add a short tagline.')(x)], about: (x) => [V.min(20, 'Tell customers a little more (20+ characters).')(x)], phone: (x) => [V.min(7, 'Enter a phone number.')(x)], hours: (x) => [V.min(3, 'Add opening hours.')(x)], address: (x) => [V.min(8, 'Enter the full address.')(x)] });
     if (!v) return;
     v.freeDelivery = f.freeDelivery.checked; if (f.verified) v.verified = f.verified.checked;
-    await Form.submit($('button[type=submit]', f), async () => { try { await API.put('/api/stores/' + s.id, v); await Store.reloadCatalog(); UI.toast('Store updated'); after ? after() : Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
+    await Form.submit($('button[type=submit]', f), async () => { try { await API.put('api/stores/' + s.id, v); await Store.reloadCatalog(); UI.toast('Store updated'); after ? after() : Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
   });
 }
 function ordersPage(active, orders, opts) {
@@ -168,7 +168,7 @@ function ordersPage(active, orders, opts) {
 const CraftPages = {
   async home() {
     const u = Store.user; const p = Store.personById(u.personId);
-    const [{ orders }, { bookings }] = await Promise.all([API.get('/api/orders'), API.get('/api/bookings')]);
+    const [{ orders }, { bookings }] = await Promise.all([API.get('api/orders'), API.get('api/bookings')]);
     const jobs = orders.filter((o) => o.craftsmanId === p.id); const last = Store.data.steps.length - 1;
     const happy = new Set([...jobs.filter((o) => o.status === last).map((o) => o.userId), ...bookings.filter((b) => b.status === 'Completed').map((b) => b.customerId)]).size;
     const recent = [...jobs.map((o) => ({ at: o.createdAt, title: orderItemsText(o), who: o.customerName, chip: statusChip(o), href: '#/biz/order/' + o.id, ic: 'sofa' })),
@@ -181,11 +181,11 @@ const CraftPages = {
     `<a class="btn btn-ghost btn-sm" href="#/biz/portfolio">${icon('edit')}Edit services</a>`);
   },
   async services() {
-    const { bookings } = await API.get('/api/bookings');
+    const { bookings } = await API.get('api/bookings');
     bookingsPage('services', 'My Services', 'Quote requests and home visits customers booked with you.', bookings);
   },
   async orders() {
-    const { orders } = await API.get('/api/orders'); ordersPage('orders', orders.filter((o) => o.craftsmanId === Store.user.personId), { craftsman: false, store: true });
+    const { orders } = await API.get('api/orders'); ordersPage('orders', orders.filter((o) => o.craftsmanId === Store.user.personId), { craftsman: false, store: true });
   },
   async portfolio() {
     const p = Store.personById(Store.user.personId);
@@ -196,11 +196,11 @@ const CraftPages = {
     $('#pp').addEventListener('submit', async (e) => {
       e.preventDefault(); const v = Form.validate(e.target, { role: (x) => [V.min(3, 'Add your title.')(x)], priceFrom: (x) => [V.num(0, 1e5, 'Enter a price.')(x)], priceTo: (x, a) => [V.num(+a.priceFrom || 0, 1e5, 'Must be at least “price from”.')(x)], duration: (x) => [V.req('Add a turnaround.')(x)] });
       if (!v) return;
-      await Form.submit($('button[type=submit]', e.target), async () => { try { await API.put('/api/people/' + p.id, v); await Store.reloadCatalog(); UI.toast('Profile saved'); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
+      await Form.submit($('button[type=submit]', e.target), async () => { try { await API.put('api/people/' + p.id, v); await Store.reloadCatalog(); UI.toast('Profile saved'); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
     });
   },
   async reviews() {
-    const p = Store.personById(Store.user.personId); const { reviews } = await API.get(`/api/reviews?type=craftsman&id=${p.id}`);
+    const p = Store.personById(Store.user.personId); const { reviews } = await API.get(`api/reviews?type=craftsman&id=${p.id}`);
     bizShell('reviews', 'Reviews', `${p.rating.toFixed(1)}★ average · ${p.jobs} jobs`, `<div class="panel">${reviewsList(reviews, 'No reviews yet — customers review you after delivery or a completed visit.')}</div>`);
   },
 };
@@ -223,7 +223,7 @@ function bookingsPage(active, title, sub, list) {
 /* ───────────── Interior designer */
 const DesignerPages = {
   async home() {
-    const d = Store.designer(Store.user.designerId); const { bookings } = await API.get('/api/bookings');
+    const d = Store.designer(Store.user.designerId); const { bookings } = await API.get('api/bookings');
     const done = bookings.filter((b) => b.status === 'Completed');
     const upcoming = bookings.filter((b) => b.status === 'Accepted'); const req = bookings.filter((b) => b.status === 'Requested');
     bizShell('', `Hello, ${esc(d.name.split(' ')[0])}`, `${esc(d.title)} · ${egp(d.price)} per consultation`, `
@@ -234,7 +234,7 @@ const DesignerPages = {
       <div class="panel" style="margin-top:16px" data-reveal><h3>Recent requests <a class="btn btn-ghost btn-xs" href="#/biz/consultations">View all</a></h3>${bookingsTable(bookings.slice(0, 6))}</div>`);
   },
   async consultations() {
-    const { bookings } = await API.get('/api/bookings');
+    const { bookings } = await API.get('api/bookings');
     bookingsPage('consultations', 'Consultations', 'Requests, sessions and the recommendations you send.', bookings);
   },
   async portfolio() {
@@ -245,11 +245,11 @@ const DesignerPages = {
     $('#dp').addEventListener('submit', async (e) => {
       e.preventDefault(); const v = Form.validate(e.target, { title: (x) => [V.min(3, 'Add your title.')(x)], bio: (x) => [V.min(20, 'Write at least 20 characters.')(x)], price: (x) => [V.num(1, 1e5, 'Enter a price.')(x)] });
       if (!v) return;
-      await Form.submit($('button[type=submit]', e.target), async () => { try { await API.put('/api/designers/' + d.id, v); await Store.reloadCatalog(); UI.toast('Profile saved'); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
+      await Form.submit($('button[type=submit]', e.target), async () => { try { await API.put('api/designers/' + d.id, v); await Store.reloadCatalog(); UI.toast('Profile saved'); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
     });
   },
   async reviews() {
-    const d = Store.designer(Store.user.designerId); const { reviews } = await API.get(`/api/reviews?type=designer&id=${d.id}`);
+    const d = Store.designer(Store.user.designerId); const { reviews } = await API.get(`api/reviews?type=designer&id=${d.id}`);
     bizShell('reviews', 'Reviews', `${d.rating.toFixed(1)}★ average`, `<div class="panel">${reviewsList(reviews, 'No reviews yet — clients review you after a completed consultation.')}</div>`);
   },
 };
@@ -262,15 +262,15 @@ async function SettingsPage() {
     <form class="panel" id="pw" novalidate style="margin-top:16px"><h3>Password</h3>${field('current', 'Current password', { type: 'password' })}${field('next', 'New password', { type: 'password', hint: '8+ characters with letters and numbers.' })}<button class="btn">Update password</button></form></div>
     <div><div class="panel"><h3>Signed in as</h3><div class="kv"><span>Email</span><b>${esc(u.email)}</b></div><div class="kv"><span>Role</span><b>${ROLE_LABEL[u.role]}</b></div></div>
     ${u.role !== 'admin' ? `<div class="panel" style="margin-top:16px"><h3>Share your page</h3><p class="muted" style="font-size:13.5px;margin-bottom:12px">Get a QR code customers can scan to open your ${u.role === 'owner' ? 'store' : 'profile'} — print it or add it to your social posts.</p><button class="btn btn-ghost" data-act="qr" data-path="${u.role === 'owner' ? `/#/store/${u.storeId}` : u.role === 'craftsman' ? '/#/craftsmen' : '/#/designers'}">${icon('qr')}Get QR code</button></div>` : ''}
-    ${canExport ? `<div class="panel" style="margin-top:16px"><h3>Export</h3><p class="muted" style="font-size:13.5px;margin-bottom:12px">Download ${u.role === 'admin' ? 'the whole database' : 'your store, products and orders'} as an Excel workbook.</p><a class="btn btn-ghost" href="/api/export.xlsx?token=${encodeURIComponent(API.token)}" download>${icon('download')}Download Excel</a></div>` : ''}</div></div>`);
-  $('#acc').addEventListener('submit', async (e) => { e.preventDefault(); const v = Form.validate(e.target, { name: (x) => [V.min(2, 'Enter your name.')(x)], phone: (x) => [V.phone(x)] }); if (!v) return; try { const r = await API.put('/api/me', v); Store.user = r.user; UI.renderChrome(); UI.toast('Saved'); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
-  $('#pw').addEventListener('submit', async (e) => { e.preventDefault(); const f = e.target; const v = Form.validate(f, { current: (x) => [V.req('Enter your current password.')(x)], next: (x) => [[x.length >= 8 && /[A-Za-z]/.test(x) && /\d/.test(x), '8+ characters with letters and numbers.']] }); if (!v) return; try { await API.post('/api/me/password', v); f.reset(); UI.toast('Password updated'); } catch (err) { Form.setError(f, 'current', err.message); } });
+    ${canExport ? `<div class="panel" style="margin-top:16px"><h3>Export</h3><p class="muted" style="font-size:13.5px;margin-bottom:12px">Download ${u.role === 'admin' ? 'the whole database' : 'your store, products and orders'} as an Excel workbook.</p><a class="btn btn-ghost" href="api/export.xlsx?token=${encodeURIComponent(API.token)}" download>${icon('download')}Download Excel</a></div>` : ''}</div></div>`);
+  $('#acc').addEventListener('submit', async (e) => { e.preventDefault(); const v = Form.validate(e.target, { name: (x) => [V.min(2, 'Enter your name.')(x)], phone: (x) => [V.phone(x)] }); if (!v) return; try { const r = await API.put('api/me', v); Store.user = r.user; UI.renderChrome(); UI.toast('Saved'); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
+  $('#pw').addEventListener('submit', async (e) => { e.preventDefault(); const f = e.target; const v = Form.validate(f, { current: (x) => [V.req('Enter your current password.')(x)], next: (x) => [[x.length >= 8 && /[A-Za-z]/.test(x) && /\d/.test(x), '8+ characters with letters and numbers.']] }); if (!v) return; try { await API.post('api/me/password', v); f.reset(); UI.toast('Password updated'); } catch (err) { Form.setError(f, 'current', err.message); } });
 }
 
 /* ───────────── Business order detail (store / craftsman / admin) */
 Router.on('/biz/order/:id', async ({ id }) => {
   bizShell('orders', '', '', '<div class="sk" style="height:400px"></div>');
-  const { order: o } = await API.get('/api/orders/' + encodeURIComponent(id));
+  const { order: o } = await API.get('api/orders/' + encodeURIComponent(id));
   const role = Store.role(); const last = Store.data.steps.length - 1; const isLive = live(o);
   const storeSide = role === 'owner' || role === 'admin'; const craftSide = (role === 'craftsman' && o.craftsmanId === Store.user.personId) || role === 'admin';
   const s = Store.store(o.storeId);
@@ -293,12 +293,12 @@ Router.on('/biz/order/:id', async ({ id }) => {
       <div class="panel"><h3>Status ${statusChip(o)}</h3>${timelineHTML(o)}</div>
       <div class="panel" style="margin-top:16px"><h3>Customer</h3><div class="row" style="margin-bottom:8px">${custCell(o.customerName)}</div><div class="kv"><span>Phone</span><b><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></b></div><div class="kv"><span>Address</span><b style="text-align:right">${esc(o.address)}</b></div>${o.notes ? `<div class="kv"><span>Notes</span><b>${esc(o.notes)}</b></div>` : ''}<div class="kv"><span>Payment</span><b>${o.payment.method === 'card' ? 'Card (simulated)' : 'Cash on delivery'}</b></div><div class="kv"><span>Craftsman</span><b>${esc(o.craftsmanName || 'Not assigned')}</b></div></div>
     </div></div>`);
-  bindThread('bo-msg', `/api/orders/${o.id}/messages`);
+  bindThread('bo-msg', `api/orders/${o.id}/messages`);
   $$('[data-ord]').forEach((b) => b.addEventListener('click', async () => {
     const a = b.dataset.ord; const body = { action: a };
     if (a === 'assign') { body.personId = $('#assign').value; if (!body.personId) return UI.toast('Choose a craftsman first.', 'err'); }
     if (a === 'cancel' && !(await UI.confirm('Cancel this order?', 'The customer is notified and fabric returns to stock.', { confirm: 'Cancel order', danger: true }))) return;
-    await Form.submit(b, async () => { try { await API.patch('/api/orders/' + o.id, body); UI.toast(a === 'assign' ? 'Craftsman assigned' : a === 'cancel' ? 'Order cancelled' : 'Order updated — customer notified'); await Store.reloadCatalog(); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
+    await Form.submit(b, async () => { try { await API.patch('api/orders/' + o.id, body); UI.toast(a === 'assign' ? 'Craftsman assigned' : a === 'cancel' ? 'Order cancelled' : 'Order updated — customer notified'); await Store.reloadCatalog(); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
   }));
 }, { auth: true, roles: BIZ_ROLES, dash: true });
 
@@ -306,7 +306,7 @@ Router.on('/biz/order/:id', async ({ id }) => {
 Router.on('/biz/booking/:id', async ({ id }) => {
   const role = Store.role(); const sec = role === 'designer' ? 'consultations' : role === 'admin' ? 'bookings' : 'services';
   bizShell(sec, '', '', '<div class="sk" style="height:360px"></div>');
-  const { booking: b } = await API.get('/api/bookings/' + id);
+  const { booking: b } = await API.get('api/bookings/' + id);
   const designer = b.kind === 'designer'; const recs = b.recommendations.map((x) => Store.fabric(x)).filter(Boolean);
   let actions = '';
   if (b.status === 'Requested') actions = `${!designer ? field('price', 'Your quote (EGP)', { type: 'number', value: b.price }) : ''}<div class="row"><button class="btn" data-bk="accept">${icon('check')}Accept</button><button class="btn btn-ghost" style="color:var(--err)" data-bk="decline">Decline</button></div>`;
@@ -322,12 +322,12 @@ Router.on('/biz/booking/:id', async ({ id }) => {
         <button class="btn" type="submit">${icon('arrow')}Send to ${esc(b.customerName.split(' ')[0])}</button></form>` : ''}
       ${!designer || !['Accepted', 'Completed'].includes(b.status) ? (recs.length ? `<div class="panel" style="margin-top:16px"><h3>Sent recommendations</h3><div class="grid g3">${recs.map((f, i) => Cards.tile(f, i)).join('')}</div></div>` : '') : ''}
     </div><div class="panel"><h3>Messages</h3>${threadHTML(b.messages, 'provider', 'bb-msg', 'No messages yet.')}</div></div>`);
-  bindThread('bb-msg', `/api/bookings/${b.id}/messages`);
+  bindThread('bb-msg', `api/bookings/${b.id}/messages`);
   $$('[data-bk]').forEach((btn) => btn.addEventListener('click', async () => {
     const a = btn.dataset.bk; const body = { action: a };
     if (a === 'accept' && $('#bk-act [name=price]')) body.price = +$('#bk-act [name=price]').value || b.price;
     if (a === 'cancel' && !(await UI.confirm('Cancel this booking?', 'The customer will be notified.', { confirm: 'Cancel booking', danger: true }))) return;
-    await Form.submit(btn, async () => { try { await API.patch('/api/bookings/' + b.id, body); UI.toast('Updated — customer notified'); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
+    await Form.submit(btn, async () => { try { await API.patch('api/bookings/' + b.id, body); UI.toast('Updated — customer notified'); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
   }));
   const rec = $('#rec');
   if (rec) {
@@ -335,7 +335,7 @@ Router.on('/biz/booking/:id', async ({ id }) => {
     $$('[data-rec]', rec).forEach((x) => x.addEventListener('click', () => { const k = x.dataset.rec; picked.has(k) ? picked.delete(k) : picked.size < 8 && picked.add(k); x.classList.toggle('on', picked.has(k)); $('#rec-n').textContent = `(${picked.size} selected)`; }));
     rec.addEventListener('submit', async (e) => {
       e.preventDefault(); const v = Form.validate(rec, { response: (x) => [V.min(5, 'Write a short recommendation.')(x)] }); if (!v) return;
-      await Form.submit($('button[type=submit]', rec), async () => { try { await API.patch('/api/bookings/' + b.id, { action: 'recommend', response: v.response, recommendations: [...picked] }); UI.toast('Recommendations sent'); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
+      await Form.submit($('button[type=submit]', rec), async () => { try { await API.patch('api/bookings/' + b.id, { action: 'recommend', response: v.response, recommendations: [...picked] }); UI.toast('Recommendations sent'); Router.render(); } catch (err) { UI.toast(err.message, 'err'); } });
     });
   }
 }, { auth: true, roles: BIZ_ROLES, dash: true });
@@ -370,7 +370,7 @@ Object.assign(Actions, {
           if (!v) return; if (!image && !imageData) return UI.toast('Choose or upload a photo.', 'err');
           Object.assign(v, imageData ? { imageData } : { image });
           await Form.submit($('button[type=submit]', form), async () => {
-            try { f ? await API.put('/api/fabrics/' + f.id, v) : await API.post('/api/fabrics', v); await Store.reloadCatalog(); close(); UI.toast(f ? 'Product updated' : 'Product added — it’s live in the store'); Router.render(); }
+            try { f ? await API.put('api/fabrics/' + f.id, v) : await API.post('api/fabrics', v); await Store.reloadCatalog(); close(); UI.toast(f ? 'Product updated' : 'Product added — it’s live in the store'); Router.render(); }
             catch (err) { UI.toast(err.message, 'err'); }
           });
         });
@@ -380,6 +380,6 @@ Object.assign(Actions, {
   async 'fabric-del'(el) {
     const f = Store.fabric(el.dataset.id);
     if (!(await UI.confirm(`Remove ${f.name}?`, 'It disappears from the store and from customers’ carts. Past orders keep their record.', { confirm: 'Remove', danger: true }))) return;
-    try { await API.del('/api/fabrics/' + f.id); await Store.reloadCatalog(); UI.toast('Product removed'); Router.render(); } catch (e) { UI.toast(e.message, 'err'); }
+    try { await API.del('api/fabrics/' + f.id); await Store.reloadCatalog(); UI.toast('Product removed'); Router.render(); } catch (e) { UI.toast(e.message, 'err'); }
   },
 });

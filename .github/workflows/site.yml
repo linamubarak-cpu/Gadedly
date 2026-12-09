@@ -1,24 +1,25 @@
-# Builds the Flutter app in mobile/ and puts it online:
-#   - Web version  -> GitHub Pages  (https://<owner>.github.io/<repo>/), opens in any phone browser
-#   - Android APK  -> GitHub release "mobile-latest" (.../releases/download/mobile-latest/gadedly.apk)
-# Pull requests only build (to check nothing is broken); pushes to main build and publish.
+# Puts Gadedly online, free and with no time limit:
+#   https://<owner>.github.io/<repo>/          the website (its server runs in each visitor's browser, see web/pages/)
+#   https://<owner>.github.io/<repo>/mobile/   the Flutter mobile app, web version
+#   https://github.com/<owner>/<repo>/releases/download/mobile-latest/gadedly.apk   the Flutter mobile app for Android
+# Pull requests only build and test; pushes to main publish.
 # One-time setup by a repo admin: Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
-name: Mobile app (web + Android)
+name: Website and mobile app
 
 on:
   push:
     branches: [main]
-    paths: ['mobile/**', '.github/workflows/mobile.yml']
+    paths: ['web/**', 'mobile/**', '.github/workflows/site.yml']
   pull_request:
-    paths: ['mobile/**', '.github/workflows/mobile.yml']
+    paths: ['web/**', 'mobile/**', '.github/workflows/site.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: mobile-${{ github.ref }}
-  cancel-in-progress: true
+  group: site-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   FLUTTER_VERSION: '3.35.7'
@@ -26,14 +27,22 @@ env:
   FLUTTER_CREATE: flutter create . --org com.company --project-name gadedly
 
 jobs:
-  web:
-    name: Build web version
+  site:
+    name: Build website and mobile web version
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: mobile
     steps:
       - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Website unit tests
+        working-directory: web
+        run: npm test
+
+      - name: Build the website for GitHub Pages
+        run: node web/pages/build.js _site
 
       - uses: subosito/flutter-action@v2
         with:
@@ -41,25 +50,28 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
-      - name: Add the web platform files
+      - name: Add the mobile app's web platform files
+        working-directory: mobile
         run: |
           $FLUTTER_CREATE --platforms web
           sed -i 's/"name": "gadedly"/"name": "Gadedly"/; s/"short_name": "gadedly"/"short_name": "Gadedly"/; s/"background_color": "[^"]*"/"background_color": "#1E4A3B"/; s/"theme_color": "[^"]*"/"theme_color": "#1E4A3B"/' web/manifest.json
           sed -i 's|<title>gadedly</title>|<title>Gadedly</title>|; s|content="gadedly"|content="Gadedly"|' web/index.html
 
-      - run: flutter pub get
-
-      - name: Build
-        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+      - name: Build the mobile web version into /mobile/
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter build web --release --base-href "/${{ github.event.repository.name }}/mobile/"
+          cp -r build/web ../_site/mobile
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: mobile/build/web
+          path: _site
 
-  deploy-web:
-    name: Publish web version on GitHub Pages
+  deploy:
+    name: Publish on GitHub Pages
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: web
+    needs: site
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -109,10 +121,9 @@ jobs:
           grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || \
             sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
 
-      - run: flutter pub get
-
       - name: Build
         run: |
+          flutter pub get
           flutter build apk --release
           cp build/app/outputs/flutter-apk/app-release.apk gadedly.apk
 
